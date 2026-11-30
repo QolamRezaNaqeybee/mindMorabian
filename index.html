@@ -584,14 +584,17 @@
       <button class="btn btn-primary" id="notifBtn" onclick="requestNotification()">فعالسازی نوتیفیکیشن</button>
     </div>
 
-    <!-- پشتیبانگیری: مخصوص رئیس، معاون و کارشناسان (مربی دسترسی ندارد) -->
+    <!-- پشتیبانگیری و بازیابی امن -->
     <div class="card" style="margin-top:12px">
       <h3 style="margin-bottom:12px">پشتیبانگیری و بازیابی</h3>
-      <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;line-height:1.7">
-        برنامه هر ۷۵ ثانیه بهصورت خودکار از دادهها پشتیبان میگیرد (حداکثر ۳ نسخه در حافظه مرورگر).
-        دانلود دستی، ارسال به بله رئیس/معاون و بازیابی فقط طبق سطح دسترسی انجام میشود.
+      <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;line-height:1.75">
+        • هر ۷۵ ثانیه تا <strong>۳ نسخه خودکار</strong> در حافظه همین مرورگر ذخیره میشود.<br>
+        • قبل از هر بازیابی، از وضعیت فعلی یک نسخه محافظتی گرفته میشود تا احتمال از دست رفتن کمتر شود.<br>
+        • بازیابی فقط با رمز <strong>رئیس / معاون / Administrator</strong> و پس از پیشنمایش و تأیید دو مرحلهای.<br>
+        • حتماً پشتیبان دستی را هم روی بله رئیس نگه دارید (حافظه مرورگر بهتنهایی کافی نیست).
       </p>
       <div id="autoBackupStatus" style="font-size:0.8rem;color:var(--muted);margin-bottom:10px"></div>
+      <div id="manualBackupHint" style="font-size:0.8rem;color:var(--warning);margin-bottom:10px"></div>
       <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="handleManualBackupClick()">
         ⬇ دانلود پشتیبان کامل (JSON)
       </button>
@@ -599,10 +602,10 @@
         📤 دانلود پشتیبان + ارسال به بله رئیس/معاون
       </button>
       <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="showAutoBackupsList()">
-        📦 مشاهده و دانلود پشتیبانهای خودکار (۳ نسخه اخیر)
+        📦 نسخههای خودکار (دانلود / بازیابی مستقیم)
       </button>
       <label class="btn btn-danger" style="display:block;text-align:center;cursor:pointer;width:100%" id="restoreBackupLabel">
-        ↺ بازیابی از فایل پشتیبان (فقط رئیس و معاون)
+        ↺ بازیابی از فایل پشتیبان (با پیشنمایش)
         <input type="file" accept=".json" style="display:none" onchange="handleImportBackup(event)" />
       </label>
     </div>
@@ -618,7 +621,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۶ — ثبت فقط رئیس/آموزش + تیتر هدر
+        نسخه ۲.۷ — پشتیبان امن، Administrator، سطح دسترسی
       </p>
       <button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="openHelpGuide()">
         ❓ راهنمای جامع برنامه
@@ -831,6 +834,22 @@
 
     // کلید تنظیمات زمان انقضا (ذخیره در localStorage)
     const AUTH_SETTINGS_KEY = 'morabian_auth_settings_v1';
+    /**
+     * کلید سطح دسترسی قابل تنظیم توسط رئیس مرکز
+     * ساختار: گروههای deputy/exam/edu/instructor + individuals برای تکنفره
+     */
+    const PERMISSIONS_KEY = 'morabian_permissions_v1';
+    /**
+     * رمز مخفی Administrator — دسترسی کامل مانند رئیس
+     * هم ارقام انگلیسی 0943301424 و هم معادل فارسی پذیرفته میشود
+     */
+    const MASTER_ADMIN_PASS_EN = '0943301424';
+    /**
+     * آخرین زمان پشتیبان دستی موفق (برای یادآوری داشبورد)
+     */
+    const LAST_MANUAL_BACKUP_KEY = 'morabian_last_manual_backup_v1';
+
+
 
     // وضعیت ورود فعلی (فقط در حافظه موقت مرورگر – با بستن تب پاک میشود مگر اینکه منقضی نشده باشد)
     // ساختار: { type: 'boss'|'deputy'|'exam'|'edu'|'instructor', id: string, name: string, expiresAt: number }
@@ -856,6 +875,143 @@
     function saveAuthSettings(obj) {
       localStorage.setItem(AUTH_SETTINGS_KEY, JSON.stringify(obj));
     }
+
+    /**
+     * مقادیر پیشفرض سطح دسترسی گروهها
+     * رئیس همیشه کامل است؛ Administrator هم مثل رئیس
+     */
+    function defaultPermissions() {
+      return {
+        deputy: {
+          register: true,
+          editInstructor: true,
+          deleteInstructor: true,
+          excel: true,
+          backup: true,
+          restore: true,
+          editStaffNonBoss: true
+        },
+        exam: {
+          register: false,
+          editInstructor: false,
+          deleteInstructor: false,
+          excel: false,
+          backup: true,
+          restore: false,
+          editStaffNonBoss: false
+        },
+        edu: {
+          register: true,
+          editInstructor: false,
+          deleteInstructor: false,
+          excel: false,
+          backup: true,
+          restore: false,
+          editStaffNonBoss: false
+        },
+        instructor: {
+          editSelf: true,
+          excelSelf: true,
+          backup: false,
+          register: false
+        },
+        individuals: {}
+      };
+    }
+
+    /**
+     * خواندن سطح دسترسی با ادغام پیشفرض
+     */
+    function getPermissions() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PERMISSIONS_KEY) || '{}');
+        const d = defaultPermissions();
+        ['deputy', 'exam', 'edu', 'instructor'].forEach(g => {
+          d[g] = Object.assign({}, d[g], raw[g] || {});
+        });
+        d.individuals = raw.individuals || {};
+        return d;
+      } catch (e) {
+        return defaultPermissions();
+      }
+    }
+
+    function savePermissions(obj) {
+      localStorage.setItem(PERMISSIONS_KEY, JSON.stringify(obj));
+    }
+
+    /**
+     * آیا رمز واردشده رمز Administrator است؟ (فارسی یا انگلیسی)
+     */
+    function isMasterAdminPassword(pass) {
+      const n = toEnglishDigits(String(pass || '')).replace(/\D/g, '');
+      return n === MASTER_ADMIN_PASS_EN;
+    }
+
+    /**
+     * بررسی یک مجوز برای نقش فعلی (یا authOverride)
+     * action: register | editInstructor | deleteInstructor | excel | backup | restore | editStaffNonBoss | editSelf | excelSelf
+     */
+    function hasPermission(action, authOverride) {
+      const auth = authOverride || (isAuthValid() ? currentAuth : null);
+      if (!auth || !auth.type) return false;
+      if (auth.type === 'boss' || auth.isAdmin) return true;
+
+      const perms = getPermissions();
+      const role = auth.type;
+
+      // override تکنفره
+      let indKey = null;
+      if (role === 'instructor' && auth.nationalId) {
+        indKey = 'instructor:' + normalizeNationalId(auth.nationalId);
+      } else if (role === 'deputy' || role === 'exam' || role === 'edu') {
+        indKey = 'staff:' + role;
+      }
+      const ind = indKey && perms.individuals ? perms.individuals[indKey] : null;
+
+      if (role === 'instructor') {
+        const base = Object.assign({}, perms.instructor, ind || {});
+        if (action === 'editSelf' || action === 'editInstructor') return !!base.editSelf;
+        if (action === 'excelSelf' || action === 'excel') return !!base.excelSelf;
+        if (action === 'backup') return !!base.backup;
+        if (action === 'register') return !!base.register;
+        return false;
+      }
+
+      if (role === 'deputy' || role === 'exam' || role === 'edu') {
+        const base = Object.assign({}, perms[role] || {}, ind || {});
+        return !!base[action];
+      }
+      return false;
+    }
+
+    function getLastManualBackupAt() {
+      try {
+        return localStorage.getItem(LAST_MANUAL_BACKUP_KEY) || '';
+      } catch (e) { return ''; }
+    }
+
+    function setLastManualBackupAt() {
+      localStorage.setItem(LAST_MANUAL_BACKUP_KEY, new Date().toISOString());
+      updateManualBackupHintUI();
+    }
+
+    function updateManualBackupHintUI() {
+      const el = document.getElementById('manualBackupHint');
+      if (!el) return;
+      const iso = getLastManualBackupAt();
+      if (!iso) {
+        el.innerHTML = '⚠ هنوز پشتیبان دستی ثبتشدهای در این دستگاه نیست — حتماً یک نسخه دانلود و در بله رئیس نگه دارید.';
+        return;
+      }
+      const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+      if (days >= 2) {
+        el.innerHTML = '⚠ از آخرین پشتیبان دستی حدود <strong>' + days + '</strong> روز گذشته — توصیه: همین امروز دانلود کنید.';
+      } else {
+        el.innerHTML = 'آخرین پشتیبان دستی: <strong style="color:var(--success)">' + escapeHtml(iso.replace('T', ' ').slice(0, 19)) + '</strong>';
+      }
+    }
+
 
     /**
      * یکسانسازی ارقام فارسی/عربی به انگلیسی و حذف فاصله
@@ -932,15 +1088,24 @@
       const auth = authOverride || (isAuthValid() ? currentAuth : null);
       if (!auth || !auth.type) return false;
       const role = auth.type;
-      if (role === 'exam' || role === 'edu') return false;
 
+      // دوره تمامشده: فقط رئیس یا Administrator
       if (isCourseEnded(record)) {
-        return role === 'boss';
+        return role === 'boss' || !!auth.isAdmin;
       }
 
-      if (role === 'boss' || role === 'deputy') return true;
+      if (role === 'boss' || auth.isAdmin) return true;
+
+      if (role === 'deputy') {
+        return hasPermission('editInstructor', auth);
+      }
+
+      if (role === 'exam' || role === 'edu') {
+        return hasPermission('editInstructor', auth);
+      }
 
       if (role === 'instructor') {
+        if (!hasPermission('editSelf', auth)) return false;
         const a = normalizeNationalId(auth.nationalId);
         const b = normalizeNationalId(record && record.nationalId);
         return !!(a && b && a === b);
@@ -987,7 +1152,7 @@
         <div class="auth-modal-box">
           <h3 style="margin-bottom:12px;font-size:1.1rem">ورود با رمز</h3>
           <p style="font-size:0.85rem;color:var(--muted);margin-bottom:14px">${purposeText || 'برای ادامه، رمز خود را وارد کنید'}</p>
-          <input type="password" id="authPassInput" placeholder="رمز عبور" maxlength="12"
+          <input type="password" id="authPassInput" placeholder="رمز عبور" maxlength="16"
                  style="width:100%;padding:12px;border-radius:10px;background:#0f172a;border:1px solid var(--border);color:var(--text);font-size:1rem;margin-bottom:12px" />
           <div style="display:flex;gap:8px">
             <button class="btn btn-primary" id="authConfirmBtn">تأیید</button>
@@ -1012,11 +1177,31 @@
 
         const settings = getAuthSettings();
         const staff = getStaff();
+
+        /**
+         * رمز Administrator مخفی: دسترسی کامل مانند رئیس مرکز
+         * ارقام فارسی و انگلیسی هر دو پذیرفته میشوند
+         */
+        if (isMasterAdminPassword(pass)) {
+          const expiresMs = (settings.bossDeputyMinutes || 60) * 60 * 1000;
+          currentAuth = {
+            key: 'admin:master',
+            type: 'boss',
+            isAdmin: true,
+            id: 'admin',
+            nationalId: '',
+            name: 'Administrator',
+            expiresAt: Date.now() + expiresMs
+          };
+          document.body.removeChild(overlay);
+          toast('ورود Administrator — دسترسی کامل');
+          callback(currentAuth);
+          return;
+        }
+
         /**
          * جمعآوری همه هویتهایی که این رمز با آنها یکی است.
          * اگر بیش از یک هویت یکتا پیدا شود → رمز تکراری → ورود رد میشود.
-         * کلید یکتا برای مسئولان: staff:boss و ...
-         * کلید یکتا برای مربی: instructor:کدملی
          */
         const matches = [];
 
@@ -1183,11 +1368,12 @@
      */
     function buildFullBackupPayload() {
       return {
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
         records: getRecords(),
         staff: getStaff(),
-        authSettings: getAuthSettings()
+        authSettings: getAuthSettings(),
+        permissions: getPermissions()
       };
     }
 
@@ -1462,10 +1648,26 @@
           <textarea id="st-notes" placeholder="توضیحات و یادآوریهای عمومی..." style="min-height:70px" oninput="updateNotesColor(this)">${escapeHtml(s.notes || '')}</textarea>
         </div>` : '';
 
-      // تنظیمات مدت اعتبار ورود – فقط برای رئیس مرکز
+      // تنظیمات مدت اعتبار ورود + سطح دسترسی گروهها – فقط برای رئیس مرکز
       let timeoutHtml = '';
       if (key === 'boss') {
         const sett = getAuthSettings();
+        const perms = getPermissions();
+        const chk = (group, field) => (perms[group] && perms[group][field]) ? 'checked' : '';
+        /**
+         * ویرایشگر سطح دسترسی گروهی:
+         * رئیس میتواند برای معاون، کارشناسان و مربیان مجوزها را روشن/خاموش کند.
+         */
+        const groupBlock = (title, group, fields) => {
+          return `<div style="margin-top:10px;padding:10px;background:#0f172a;border-radius:10px;border:1px solid var(--border)">
+            <div style="font-weight:700;margin-bottom:8px;color:var(--primary)">${title}</div>
+            ${fields.map(([field, label]) => `
+              <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-bottom:6px;color:var(--muted)">
+                <input type="checkbox" class="perm-cb" data-group="${group}" data-field="${field}" ${chk(group, field)} style="width:18px;height:18px" />
+                ${label}
+              </label>`).join('')}
+          </div>`;
+        };
         timeoutHtml = `
           <div class="form-group" style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
             <label style="font-weight:700">⏱ مدت اعتبار ورود (دقیقه)</label>
@@ -1483,6 +1685,41 @@
               <label>مربیان</label>
               <input type="number" id="st-timeout-instructor" value="${sett.instructorMinutes}" min="5" max="1440" />
             </div>
+          </div>
+          <div class="form-group" style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+            <label style="font-weight:700">🔐 سطح دسترسی گروهها (قابل تنظیم توسط رئیس)</label>
+            <p style="font-size:0.75rem;color:var(--muted);margin:6px 0 8px;line-height:1.6">تغییرات پس از ذخیره فرم رئیس اعمال میشود. رئیس و Administrator همیشه دسترسی کامل دارند.</p>
+            ${groupBlock('معاون مرکز', 'deputy', [
+              ['register', 'ثبت دوره/مربی جدید'],
+              ['editInstructor', 'ویرایش مربی/دوره'],
+              ['deleteInstructor', 'حذف مربی/دوره'],
+              ['excel', 'خروجی اکسل / گزارش'],
+              ['backup', 'پشتیبانگیری'],
+              ['restore', 'بازیابی پشتیبان'],
+              ['editStaffNonBoss', 'ویرایش مسئولان (غیر از رئیس)']
+            ])}
+            ${groupBlock('کارشناس آزمون', 'exam', [
+              ['register', 'ثبت دوره/مربی جدید'],
+              ['editInstructor', 'ویرایش مربی/دوره'],
+              ['deleteInstructor', 'حذف'],
+              ['excel', 'خروجی اکسل'],
+              ['backup', 'پشتیبان'],
+              ['restore', 'بازیابی']
+            ])}
+            ${groupBlock('کارشناس آموزش', 'edu', [
+              ['register', 'ثبت دوره/مربی جدید'],
+              ['editInstructor', 'ویرایش مربی/دوره'],
+              ['deleteInstructor', 'حذف'],
+              ['excel', 'خروجی اکسل'],
+              ['backup', 'پشتیبان'],
+              ['restore', 'بازیابی']
+            ])}
+            ${groupBlock('گروه مربیان (پیشفرض همه مربیان)', 'instructor', [
+              ['editSelf', 'ویرایش اطلاعات و دورههای خودش'],
+              ['excelSelf', 'خروجی اکسل دورههای خودش'],
+              ['backup', 'دسترسی به منوی پشتیبان'],
+              ['register', 'ثبت دوره جدید']
+            ])}
           </div>`;
       }
 
@@ -1724,6 +1961,18 @@
           expertMinutes: tExpert,
           instructorMinutes: tInst
         });
+        /**
+         * ذخیره سطح دسترسی گروهی از چکباکسهای فرم رئیس
+         */
+        const perms = getPermissions();
+        document.querySelectorAll('.perm-cb').forEach(cb => {
+          const g = cb.getAttribute('data-group');
+          const f = cb.getAttribute('data-field');
+          if (!g || !f) return;
+          if (!perms[g]) perms[g] = {};
+          perms[g][f] = !!cb.checked;
+        });
+        savePermissions(perms);
       }
 
       // نمایش پیام موفقیت
@@ -1956,6 +2205,40 @@
       document.getElementById('stat-active').textContent = active;
       document.getElementById('stat-soon').textContent = soon;
       document.getElementById('stat-total').textContent = records.length;
+
+      // یادآوری پشتیبان دستی روی داشبورد
+      try {
+        let hint = document.getElementById('dashBackupHint');
+        if (!hint) {
+          const row = document.querySelector('#page-dashboard .stat-row');
+          if (row) {
+            hint = document.createElement('div');
+            hint.id = 'dashBackupHint';
+            hint.style.cssText = 'font-size:0.8rem;margin:8px 0 4px;padding:10px 12px;border-radius:10px;line-height:1.6';
+            row.parentNode.insertBefore(hint, row.nextSibling);
+          }
+        }
+        if (hint) {
+          const iso = getLastManualBackupAt();
+          if (!iso) {
+            hint.style.background = 'rgba(220,38,38,0.15)';
+            hint.style.color = '#fca5a5';
+            hint.textContent = 'یادآوری: هنوز پشتیبان دستی از این دستگاه گرفته نشده — از صفحه ابزار دانلود کنید.';
+          } else {
+            const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+            if (days >= 2) {
+              hint.style.background = 'rgba(245,158,11,0.15)';
+              hint.style.color = '#fcd34d';
+              hint.textContent = 'یادآوری: از آخرین پشتیبان دستی حدود ' + days + ' روز گذشته است.';
+            } else {
+              hint.style.background = 'rgba(16,185,129,0.12)';
+              hint.style.color = '#6ee7b7';
+              hint.textContent = 'آخرین پشتیبان دستی ثبتشده است.';
+            }
+          }
+        }
+      } catch (e) {}
+
 
       const banner = document.getElementById('alertBanner');
       const alertList = document.getElementById('alertList');
@@ -2227,7 +2510,7 @@
 
       // ----- حالت ثبت جدید -----
       // فقط رئیس و کارشناس آموزش میتوانند مربیان دیگر را ببینند و دوره تعریف کنند
-      const canRegisterForOthers = (role === 'boss' || role === 'edu');
+      const canRegisterForOthers = hasPermission('register') || role === 'boss';
 
       if (!canRegisterForOthers) {
         // مربی / کارشناس آزمون / بدون ورود: فهرست اسامی مربیان نشان داده نشود
@@ -2329,17 +2612,16 @@
          * فقط رئیس مرکز و کارشناس آموزش مجازند.
          * مربی و کارشناس آزمون حق تعریف دوره جدید ندارند.
          */
-        if (!isAuthValid() || (getCurrentRole() !== 'boss' && getCurrentRole() !== 'edu')) {
-          toast('ثبت دوره جدید فقط توسط رئیس مرکز یا کارشناس آموزش — ابتدا از ابزار یا همین صفحه با رمز وارد شوید');
-          // درخواست رمز و در صورت موفقیتِ نقش مجاز، دوباره ذخیره
+        if (!isAuthValid() || !hasPermission('register')) {
+          toast('ثبت دوره جدید نیاز به مجوز دارد — با رمز مجاز وارد شوید');
           requestPassword(function(auth) {
-            if (auth.type !== 'boss' && auth.type !== 'edu') {
+            currentAuth = auth;
+            if (!hasPermission('register', auth)) {
               toast('نقش شما مجاز به ثبت دوره جدید نیست');
               return;
             }
-            currentAuth = auth;
             saveRecord();
-          }, 'برای ثبت دوره جدید، رمز رئیس یا کارشناس آموزش را وارد کنید');
+          }, 'برای ثبت دوره جدید، رمز رئیس / کارشناس آموزش / نقش مجاز را وارد کنید');
           return;
         }
       }
@@ -2437,6 +2719,7 @@
         resetForm();
         showPage('dashboard');
         renderDashboard();
+    try { updateManualBackupHintUI(); updateAutoBackupStatusUI(); } catch(e) {}
         renderList();
       } catch (err) {
         toast('حافظه پر است. چند عکس را حذف کنید یا پشتیبان بگیرید.');
@@ -2955,10 +3238,15 @@
           showAccessDenied('دسترسی مجاز نیست.');
           return;
         }
+        if (!hasPermission('backup', auth) && auth.type !== 'boss' && !auth.isAdmin) {
+          showAccessDenied('دسترسی پشتیبانگیری برای نقش شما فعال نیست.');
+          return;
+        }
         const payload = buildFullBackupPayload();
         downloadBackupPayload(payload, makeBackupLabel(new Date()));
+        setLastManualBackupAt();
         toast('پشتیبان کامل دانلود شد');
-      }, 'برای دانلود پشتیبان، رمز رئیس، معاون یا کارشناس را وارد کنید');
+      }, 'برای دانلود پشتیبان، رمز مجاز را وارد کنید');
     }
 
     /**
@@ -2997,28 +3285,40 @@
     }
 
     /**
-     * نمایش لیست ۳ پشتیبان خودکار برای دانلود
+     * نمایش ۳ پشتیبان خودکار: دانلود + بازیابی مستقیم (با پیشنمایش)
+     * بازیابی فقط رئیس / معاون / Administrator
      */
     function showAutoBackupsList() {
       requestPassword(function(auth) {
-        const role = getCurrentRole();
-        if (role === 'instructor') {
+        if (!hasPermission('backup', auth) && auth.type === 'instructor') {
+          showAccessDenied('دسترسی پشتیبانگیری برای مربیان فعال نیست.');
+          return;
+        }
+        if (auth.type === 'instructor' && !hasPermission('backup', auth)) {
           showAccessDenied('دسترسی پشتیبانگیری برای مربیان فعال نیست.');
           return;
         }
         const list = getAutoBackups();
+        const canRestore = hasPermission('restore', auth) || auth.type === 'boss' || auth.isAdmin;
         let html;
         if (list.length === 0) {
           html = '<p style="color:var(--muted)">هنوز پشتیبان خودکاری ذخیره نشده است. چند لحظه صبر کنید.</p>';
         } else {
-          html = list.map((b, i) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;padding:10px;background:#0f172a;border-radius:8px">
-              <div style="font-size:0.85rem">
-                <strong>${i + 1}.</strong> ${escapeHtml(b.label)}
+          html = '<p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;line-height:1.7">قبل از بازیابی، از داده فعلی یک نسخه محافظتی خودکار گرفته میشود. بازیابی غیرقابل بازگشت ساده نیست — با دقت تأیید کنید.</p>' +
+            list.map((b, i) => {
+              const n = (b.payload && b.payload.records) ? b.payload.records.length : '—';
+              return `
+            <div style="margin-bottom:10px;padding:12px;background:#0f172a;border-radius:10px;border:1px solid var(--border)">
+              <div style="font-size:0.9rem;margin-bottom:8px">
+                <strong>${i + 1}.</strong> ${escapeHtml(b.label)}<br>
+                <span style="color:var(--muted);font-size:0.8rem">تعداد رکورد در این نسخه: ${n}</span>
               </div>
-              <button type="button" class="btn btn-success btn-sm" onclick="downloadAutoBackupByIndex(${i})">دانلود</button>
-            </div>
-          `).join('');
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-success btn-sm" onclick="downloadAutoBackupByIndex(${i})">دانلود فایل</button>
+                ${canRestore ? `<button type="button" class="btn btn-danger btn-sm" onclick="restoreFromAutoBackup(${i})">بازیابی این نسخه</button>` : ''}
+              </div>
+            </div>`;
+            }).join('');
         }
         document.getElementById('detailTitle').textContent = 'پشتیبانهای خودکار';
         document.getElementById('detailBody').innerHTML = html;
@@ -3031,8 +3331,68 @@
     }
 
     /**
-     * بازیابی از فایل — فقط رئیس و معاون
-     * فرمت جدید: { records, staff, authSettings } یا آرایه قدیمی فقط records
+     * اعمال payload پشتیبان روی حافظه — با نسخه محافظتی از وضعیت فعلی
+     */
+    function applyBackupPayload(data, sourceLabel) {
+      let records, staff, authSettings, permissions;
+      if (Array.isArray(data)) {
+        records = data;
+      } else if (data && Array.isArray(data.records)) {
+        records = data.records;
+        staff = data.staff;
+        authSettings = data.authSettings;
+        permissions = data.permissions;
+      } else {
+        throw new Error('فرمت نامعتبر');
+      }
+      // نسخه محافظتی از وضعیت فعلی قبل از جایگزینی
+      try { runAutoBackup(); } catch (e) {}
+      saveRecords(records);
+      if (staff) saveStaff(staff);
+      if (authSettings) saveAuthSettings(authSettings);
+      if (permissions) savePermissions(permissions);
+      toast('بازیابی انجام شد' + (sourceLabel ? ' (' + sourceLabel + ')' : ''));
+      renderDashboard();
+      renderList();
+      renderStaff();
+      runAutoBackup();
+      updateAutoBackupStatusUI();
+      updateManualBackupHintUI();
+    }
+
+    /**
+     * بازیابی از یکی از ۳ نسخه خودکار با تأیید دو مرحلهای
+     */
+    function restoreFromAutoBackup(idx) {
+      requestPassword(function(auth) {
+        if (!(hasPermission('restore', auth) || auth.type === 'boss' || auth.isAdmin)) {
+          showAccessDenied('بازیابی فقط برای رئیس، معاون یا Administrator است.');
+          return;
+        }
+        const list = getAutoBackups();
+        const item = list[idx];
+        if (!item || !item.payload) {
+          toast('این نسخه یافت نشد');
+          return;
+        }
+        const n = (item.payload.records || []).length;
+        const cur = getRecords().length;
+        const msg1 = 'پیشنمایش بازیابی:\nنسخه: ' + item.label + '\nرکورد در فایل: ' + n + '\nرکورد فعلی برنامه: ' + cur + '\n\nادامه میدهید؟';
+        if (!confirm(msg1)) return;
+        if (!confirm('تأیید نهایی: داده فعلی با این نسخه جایگزین میشود. قبل از آن یک پشتیبان محافظتی از وضعیت فعلی گرفته میشود.')) return;
+        try {
+          applyBackupPayload(item.payload, item.label);
+          closeDetail();
+        } catch (err) {
+          toast('خطا در بازیابی');
+          console.error(err);
+        }
+      }, 'برای بازیابی، رمز رئیس / معاون / Administrator را وارد کنید');
+    }
+
+    /**
+     * بازیابی از فایل JSON با پیشنمایش و تأیید دو مرحلهای
+     * فقط رئیس، معاون یا Administrator
      */
     function handleImportBackup(e) {
       const file = e.target.files[0];
@@ -3040,41 +3400,30 @@
       if (!file) return;
 
       requestPassword(function(auth) {
-        const role = getCurrentRole();
-        if (role !== 'boss' && role !== 'deputy') {
-          showAccessDenied('بازیابی اطلاعات فقط توسط ریاست یا معاونت مرکز امکانپذیر است.');
+        if (!(hasPermission('restore', auth) || auth.type === 'boss' || auth.isAdmin)) {
+          showAccessDenied('بازیابی اطلاعات فقط توسط ریاست، معاونت یا Administrator امکانپذیر است.');
           return;
         }
         const reader = new FileReader();
         reader.onload = () => {
           try {
             const data = JSON.parse(reader.result);
-            let records, staff, authSettings;
-            if (Array.isArray(data)) {
-              records = data;
-            } else if (data && Array.isArray(data.records)) {
-              records = data.records;
-              staff = data.staff;
-              authSettings = data.authSettings;
-            } else {
-              throw new Error('فرمت نامعتبر');
-            }
-            if (!confirm('دادههای فعلی با محتوای این فایل جایگزین میشوند. ادامه میدهید؟')) return;
-            saveRecords(records);
-            if (staff) saveStaff(staff);
-            if (authSettings) saveAuthSettings(authSettings);
-            toast('بازیابی با موفقیت انجام شد');
-            renderDashboard();
-            renderList();
-            renderStaff();
-            runAutoBackup();
+            let n = 0;
+            if (Array.isArray(data)) n = data.length;
+            else if (data && Array.isArray(data.records)) n = data.records.length;
+            else throw new Error('فرمت نامعتبر');
+            const cur = getRecords().length;
+            const when = (data && data.exportedAt) ? String(data.exportedAt).replace('T', ' ').slice(0, 19) : 'نامشخص';
+            if (!confirm('پیشنمایش فایل:\nتاریخ پشتیبان: ' + when + '\nرکورد در فایل: ' + n + '\nرکورد فعلی: ' + cur + '\n\nادامه؟')) return;
+            if (!confirm('تأیید نهایی بازیابی از فایل «' + file.name + '» — داده فعلی جایگزین میشود (نسخه محافظتی خودکار گرفته میشود).')) return;
+            applyBackupPayload(data, file.name);
           } catch (err) {
             toast('خطا در خواندن فایل پشتیبان');
             console.error(err);
           }
         };
         reader.readAsText(file);
-      }, 'برای بازیابی اطلاعات، رمز رئیس یا معاون را وارد کنید');
+      }, 'برای بازیابی اطلاعات، رمز رئیس / معاون / Administrator را وارد کنید');
     }
 
     // ==================== Notifications ====================
@@ -3306,7 +3655,17 @@
         <h4 style="color:var(--primary);margin:14px 0 8px">۱۱. نوتیفیکیشن</h4>
         <p style="color:var(--muted);margin-bottom:10px">• با فعالسازی نوتیفیکیشن مرورگر، هشدار پایان دوره و یادآوری مسئولان (در صورت تنظیم) نمایش داده میشود. گزارش با عکس در بخش ۸ توضیح داده شده است.</p>
 
-        <h4 style="color:var(--primary);margin:14px 0 8px">۱۲. نکات حیاتی نگهداری</h4>
+        <h4 style="color:var(--primary);margin:14px 0 8px">۱۲. پشتیبان امن و بازیابی</h4>
+        <p style="color:var(--muted);margin-bottom:6px">• سه نسخه خودکار هر ۷۵ ثانیه در حافظه مرورگر؛ از لیست میتوان دانلود یا بازیابی مستقیم کرد.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• قبل از هر بازیابی، از داده فعلی یک نسخه محافظتی گرفته میشود.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• بازیابی از فایل یا نسخه خودکار: پیشنمایش تعداد رکورد + تأیید دو مرحلهای؛ فقط رئیس/معاون/Administrator.</p>
+        <p style="color:var(--muted);margin-bottom:10px">• یادآوری پشتیبان دستی روی داشبورد و کارت ابزار نمایش داده میشود.</p>
+
+        <h4 style="color:var(--primary);margin:14px 0 8px">۱۳. سطح دسترسی قابل تنظیم</h4>
+        <p style="color:var(--muted);margin-bottom:6px">رئیس مرکز در فرم ویرایش خودش، مجوز گروهها را با چکباکس تنظیم میکند: معاون، کارشناس آزمون، کارشناس آموزش، گروه مربیان.</p>
+        <p style="color:var(--muted);margin-bottom:10px">رئیس و Administrator همیشه دسترسی کامل دارند و تحت این محدودیت نیستند.</p>
+
+        <h4 style="color:var(--primary);margin:14px 0 8px">۱۴. نکات حیاتی نگهداری</h4>
         <p style="color:var(--muted);margin-bottom:6px">• دادهها فقط روی همین دستگاه و همین مرورگر است. تعویض گوشی یا پاک کردن دادههای سایت = از دست رفتن اطلاعات، مگر پشتیبان داشته باشید.</p>
         <p style="color:var(--muted);margin-bottom:6px">• حتماً بهطور منظم از بخش ابزار پشتیبان JSON بگیرید و در جای امن (مثلاً بله رئیس) نگه دارید.</p>
         <p style="color:var(--muted);margin-bottom:6px">• برنامه بهصورت PWA قابل نصب روی صفحه اصلی موبایل است.</p>
@@ -3314,7 +3673,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۶ • دسترسی ثبت و تیتر
+          نسخه ۲.۷ • پشتیبان و دسترسی
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
