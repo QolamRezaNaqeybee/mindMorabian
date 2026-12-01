@@ -233,6 +233,52 @@
     }
     .btn-primary { background: var(--primary); color: white; }
     .btn-primary:active { background: #2563eb; }
+    .btn-success { background: var(--success); color: #06281f; font-weight: 800; }
+    .btn-success:active { background: #059669; color: white; }
+
+    /**
+     * دکمههای اصلی داشبورد: در حالت عادی برجسته، هنگام فشردن فرورفته
+     * دکمه آبی = ثبت مربی/دوره | دکمه سبز = ثبت زندانها و کانون/دوره
+     */
+    .dash-action-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .btn-raised {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      box-shadow:
+        0 6px 0 rgba(0,0,0,0.25),
+        0 10px 18px rgba(0,0,0,0.28),
+        inset 0 1px 0 rgba(255,255,255,0.22);
+      transform: translateY(0);
+      position: relative;
+    }
+    .btn-raised:active,
+    .btn-raised.is-pressed {
+      transform: translateY(4px);
+      box-shadow:
+        0 1px 0 rgba(0,0,0,0.2),
+        0 2px 6px rgba(0,0,0,0.25),
+        inset 0 3px 8px rgba(0,0,0,0.35);
+      filter: brightness(0.96);
+    }
+    .btn-raised-blue {
+      background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 55%, #2563eb 100%);
+      color: #fff;
+    }
+    .btn-raised-green {
+      background: linear-gradient(180deg, #34d399 0%, #10b981 55%, #059669 100%);
+      color: #06281f;
+    }
     .btn-secondary { background: var(--border); color: var(--text); }
     .btn-danger { background: var(--danger); color: white; }
     .btn-success { background: var(--success); color: white; }
@@ -397,9 +443,28 @@
       <div id="upcomingList"></div>
     </div>
 
-    <button class="btn btn-primary" style="margin-top:8px" onclick="showPage('add')">
-      ＋ ثبت مربی / دوره جدید
-    </button>
+    <!--
+      دکمههای اصلی ثبت روی داشبورد:
+      - آبی: ثبت مربی / دوره جدید  → showPage('add')
+      - سبز: ثبت زندانها و کانون / دوره جدید → openPrisonKanoonRegister()
+      هر دو با کلاس btn-raised: برجسته در حالت عادی، فرورفته هنگام :active
+    -->
+    <div class="dash-action-btns">
+      <button type="button" class="btn-raised btn-raised-blue" id="btnBlueRegister"
+              onclick="showPage('add')"
+              onmousedown="this.classList.add('is-pressed')" onmouseup="this.classList.remove('is-pressed')"
+              onmouseleave="this.classList.remove('is-pressed')"
+              ontouchstart="this.classList.add('is-pressed')" ontouchend="this.classList.remove('is-pressed')">
+        ＋ ثبت مربی / دوره جدید
+      </button>
+      <button type="button" class="btn-raised btn-raised-green" id="btnGreenRegister"
+              onclick="openPrisonKanoonRegister()"
+              onmousedown="this.classList.add('is-pressed')" onmouseup="this.classList.remove('is-pressed')"
+              onmouseleave="this.classList.remove('is-pressed')"
+              ontouchstart="this.classList.add('is-pressed')" ontouchend="this.classList.remove('is-pressed')">
+        ＋ ثبت زندانها و کانون / دوره جدید
+      </button>
+    </div>
   </div>
 
   <!-- List -->
@@ -621,7 +686,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۷ — پشتیبان امن، Administrator، سطح دسترسی
+        نسخه ۲.۸ — دکمه سبز زندان/کانون + دکمههای برجسته
       </p>
       <button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="openHelpGuide()">
         ❓ راهنمای جامع برنامه
@@ -3426,6 +3491,34 @@
       }, 'برای بازیابی اطلاعات، رمز رئیس / معاون / Administrator را وارد کنید');
     }
 
+    /**
+     * دکمه سبز داشبورد: ثبت زندانها و کانون / دوره جدید
+     * در نسخه ۲.۸ نقطه ورود آماده است.
+     * منطق کامل فرم و بانک «زندان/کانون» پس از تأیید جزئیات توسط کارفرما تکمیل میشود.
+     * فعلاً پیام راهنما نمایش داده میشود تا دکمه زیر بار تست بصری و لمسی قرار گیرد.
+     */
+    function openPrisonKanoonRegister() {
+      toast('بخش «ثبت زندانها و کانون / دوره جدید» آماده اتصال است — جزئیات فرم در مرحله بعد تکمیل میشود');
+      // نمایش مودال موقت توضیحی
+      try {
+        document.getElementById('detailTitle').textContent = 'ثبت زندانها و کانون / دوره جدید';
+        document.getElementById('detailBody').innerHTML = `
+          <div style="font-size:0.9rem;line-height:1.85;color:var(--text)">
+            <p style="margin-bottom:10px">این بخش با <strong style="color:#34d399">دکمه سبز</strong> صفحه اصلی باز میشود و از مسیر
+            <strong style="color:#60a5fa">دکمه آبی (ثبت مربی / دوره)</strong> جدا است.</p>
+            <p style="color:var(--muted);margin-bottom:8px">وضعیت فعلی: نقطه ورود و ظاهر دکمه فعال است. ساختار فرم، فیلدها، سطح دسترسی و ذخیرهسازی پس از دریافت جزئیات از کارفرما پیادهسازی میشود.</p>
+            <p style="color:var(--muted)">تا تکمیل، از دکمه آبی برای ثبت مربی و دوره آموزشی مرکز استفاده کنید.</p>
+          </div>`;
+        const modalBtns = document.querySelector('#detailModal .btn-row');
+        if (modalBtns) {
+          modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+        }
+        document.getElementById('detailModal').classList.add('show');
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+
     // ==================== Notifications ====================
     /**
      * درخواست مجوز نوتیفیکیشن مرورگر
@@ -3593,7 +3686,10 @@
         </p>
 
         <h4 style="color:var(--primary);margin:14px 0 8px">۲. صفحات اصلی برنامه</h4>
-        <p style="color:var(--muted);margin-bottom:6px">• <strong>داشبورد:</strong> آمار دوره های فعال / رو به اتمام / کل، کارتهای چهار مسئول، لیست نزدیکترین پایانها و بنر هشدار.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• <strong>داشبورد:</strong> آمار دوره های فعال / رو به اتمام / کل، کارتهای چهار مسئول، بنر هشدار، و دو دکمه اصلی ثبت.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• <strong>دکمه آبی:</strong> «＋ ثبت مربی / دوره جدید» — ورود به فرم مربیان مرکز.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• <strong>دکمه سبز:</strong> «＋ ثبت زندانها و کانون / دوره جدید» — مسیر جدا برای زندانها و کانون (در حال تکمیل فرم تخصصی).</p>
+        <p style="color:var(--muted);margin-bottom:6px">• هر دو دکمه در حالت عادی برجسته و هنگام لمس/کلیک فرورفته نمایش داده میشوند.</p>
         <p style="color:var(--muted);margin-bottom:6px">• <strong>لیست:</strong> جستجو بر اساس نام یا کد ملی و فیلتر وضعیت (فعال، رو به اتمام، تمام شده).</p>
         <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت:</strong> فرم ثبت مربی جدید یا دوره جدید؛ امکان انتخاب مربی قبلی برای پر شدن خودکار مشخصات.</p>
         <p style="color:var(--muted);margin-bottom:10px">• <strong>ابزار:</strong> خروجی اکسل یکپارچه + بله، گزارش HTML با عکس (با انتخاب دوره و نقش)، نوتیفیکیشن، پشتیبان، درباره و راهنما.</p>
@@ -3673,7 +3769,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۷ • پشتیبان و دسترسی
+          نسخه ۲.۸ • دکمه سبز و برجسته
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
