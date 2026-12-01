@@ -1,8 +1,8 @@
-/* Service Worker — نسخه morabian-v27
+/* Service Worker — نسخه morabian-v28
    تغییر CACHE_NAME باعث میشود مرورگر کش قدیمی را دور بریزد
    و فایلهای جدید (از جمله index.html) را دوباره بگیرد.
 */
-const CACHE_NAME = 'morabian-v27';
+const CACHE_NAME = 'morabian-v28';
 const ASSETS = [
   './',
   './index.html',
