@@ -660,14 +660,18 @@
       </p>
       <div id="autoBackupStatus" style="font-size:0.8rem;color:var(--muted);margin-bottom:10px"></div>
       <div id="manualBackupHint" style="font-size:0.8rem;color:var(--warning);margin-bottom:10px"></div>
+      <div id="backupLibraryStatus" style="font-size:0.8rem;color:var(--muted);margin-bottom:10px"></div>
       <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="handleManualBackupClick()">
         ⬇ دانلود پشتیبان کامل (JSON)
       </button>
       <button class="btn btn-primary" style="margin-bottom:8px;width:100%" onclick="handleSendBackupToBale()">
-        📤 دانلود پشتیبان + ارسال به بله رئیس/معاون
+        📤 دانلود پشتیبان + ارسال به بله (لینک ثبتشده)
       </button>
       <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="showAutoBackupsList()">
         📦 نسخههای خودکار (دانلود / بازیابی مستقیم)
+      </button>
+      <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="showBackupLibraryList()">
+        🗂 آرشیو پشتیبان داخل برنامه (شاخه پشتیبانگیری)
       </button>
       <label class="btn btn-danger" style="display:block;text-align:center;cursor:pointer;width:100%" id="restoreBackupLabel">
         ↺ بازیابی از فایل پشتیبان (با پیشنمایش)
@@ -686,7 +690,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۸ — دکمه سبز زندان/کانون + دکمههای برجسته
+        نسخه ۲.۹ — جدول سالانه مربی + آرشیو پشتیبان + بله
       </p>
       <button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="openHelpGuide()">
         ❓ راهنمای جامع برنامه
@@ -1401,6 +1405,13 @@
      * هر آیتم: { at: ISO, label: 'YYYY-MM-DD_HH-MM-SS', payload: object }
      */
     const AUTO_BACKUP_KEY = 'morabian_auto_backups_v1';
+    /**
+     * آرشیو پشتیبانهای دستی/ارسالی داخل خود برنامه
+     * پس از هر پشتیبان موفق، یک نسخه در این شاخه نگه داشته میشود تا بعداً فراخوانی شود
+     */
+    const BACKUP_LIBRARY_KEY = 'morabian_backup_library_v1';
+    const BACKUP_LIBRARY_MAX = 12;
+
     const AUTO_BACKUP_INTERVAL_MS = 75 * 1000; // ۷۵ ثانیه
     const AUTO_BACKUP_MAX = 3;
 
@@ -1509,7 +1520,282 @@
     /**
      * نمایش اخطار دسترسی قرمز با متن زرد چشمکزن
      */
+
+    /**
+     * استخراج سال شمسی از رشته تاریخ (چهار رقم اول پس از نرمالسازی)
+     */
+    function extractJalaliYear(dateStr) {
+      const s = toEnglishDigits(String(dateStr || '')).replace(/[^\d]/g, ' ').trim();
+      const m = s.match(/(13|14)\d{2}/);
+      return m ? m[0] : '';
+    }
+
+    /**
+     * تمام دورههای یک مربی (بر اساس کد ملی)
+     */
+    function getCoursesByNationalId(nationalId) {
+      const nid = normalizeNationalId(nationalId);
+      return getRecords().filter(r => normalizeNationalId(r.nationalId) === nid);
+    }
+
+    /**
+     * سالهای موجود در دورههای یک مربی (از شروع و پایان)
+     */
+    function getInstructorCourseYears(nationalId) {
+      const years = {};
+      getCoursesByNationalId(nationalId).forEach(r => {
+        const y1 = extractJalaliYear(r.startDate);
+        const y2 = extractJalaliYear(r.endDate);
+        if (y1) years[y1] = true;
+        if (y2) years[y2] = true;
+      });
+      return Object.keys(years).sort();
+    }
+
+    /**
+     * فیلتر دورههای مربی بر اساس سالهای انتخابشده (شروع یا پایان در آن سال)
+     */
+    function filterCoursesByYears(nationalId, yearList) {
+      const set = {};
+      (yearList || []).forEach(y => { set[String(y)] = true; });
+      return getCoursesByNationalId(nationalId).filter(r => {
+        const y1 = extractJalaliYear(r.startDate);
+        const y2 = extractJalaliYear(r.endDate);
+        return set[y1] || set[y2];
+      }).sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || ''), 'fa'));
+    }
+
+    /**
+     * اعتبارسنجی لینک بله ثبتشده (باید http/https و ترجیحاً ble.ir باشد)
+     */
+    function isValidBaleUrl(url) {
+      const u = String(url || '').trim();
+      if (!u) return false;
+      if (!/^https?:\/\//i.test(u)) return false;
+      // پذیرش ble.ir و لینکهای مشابه بله
+      return /ble\.ir|bale\.ai|ble\.im/i.test(u) || true; // حداقل http معتبر؛ ترجیح ble
+    }
+
+    /**
+     * خواندن/نوشتن آرشیو پشتیبان داخلی برنامه
+     */
+    function getBackupLibrary() {
+      try { return JSON.parse(localStorage.getItem(BACKUP_LIBRARY_KEY) || '[]'); }
+      catch (e) { return []; }
+    }
+    function saveBackupLibrary(arr) {
+      localStorage.setItem(BACKUP_LIBRARY_KEY, JSON.stringify(arr));
+    }
+
+    /**
+     * ذخیره نسخه پشتیبان در شاخه آرشیو برنامه (علاوه بر دانلود فایل)
+     */
+    function archiveBackupToLibrary(payload, label, note) {
+      try {
+        let lib = getBackupLibrary();
+        lib.unshift({
+          at: new Date().toISOString(),
+          label: label || makeBackupLabel(new Date()),
+          note: note || '',
+          recordCount: (payload && payload.records) ? payload.records.length : 0,
+          payload: payload
+        });
+        if (lib.length > BACKUP_LIBRARY_MAX) lib = lib.slice(0, BACKUP_LIBRARY_MAX);
+        saveBackupLibrary(lib);
+        updateBackupLibraryStatusUI();
+        return true;
+      } catch (e) {
+        console.warn('archiveBackupToLibrary', e);
+        return false;
+      }
+    }
+
+    function updateBackupLibraryStatusUI() {
+      const el = document.getElementById('backupLibraryStatus');
+      if (!el) return;
+      const lib = getBackupLibrary();
+      if (!lib.length) {
+        el.textContent = 'آرشیو داخلی خالی است — پس از اولین پشتیبان دستی، اینجا ذخیره میشود.';
+        return;
+      }
+      el.innerHTML = 'آخرین آرشیو داخلی: <strong style="color:var(--success)">' +
+        escapeHtml(lib[0].label) + '</strong> — تعداد نسخهها: ' + lib.length + ' از ' + BACKUP_LIBRARY_MAX;
+    }
+
+    function downloadLibraryBackup(idx) {
+      const lib = getBackupLibrary();
+      if (!lib[idx]) { toast('این نسخه در آرشیو نیست'); return; }
+      downloadBackupPayload(lib[idx].payload, lib[idx].label);
+      toast('دانلود از آرشیو داخلی: ' + lib[idx].label);
+    }
+
+    function restoreLibraryBackup(idx) {
+      requestPassword(function(auth) {
+        if (!(hasPermission('restore', auth) || auth.type === 'boss' || auth.isAdmin)) {
+          showAccessDenied('بازیابی فقط رئیس، معاون یا Administrator');
+          return;
+        }
+        const lib = getBackupLibrary();
+        if (!lib[idx] || !lib[idx].payload) { toast('یافت نشد'); return; }
+        const n = (lib[idx].payload.records || []).length;
+        if (!confirm('پیشنمایش آرشیو داخلی\\nبرچسب: ' + lib[idx].label + '\\nرکورد: ' + n + '\\nادامه؟')) return;
+        if (!confirm('تأیید نهایی بازیابی از آرشیو داخلی برنامه')) return;
+        try {
+          applyBackupPayload(lib[idx].payload, 'آرشیو-' + lib[idx].label);
+          closeDetail();
+        } catch (e) {
+          toast('خطا در بازیابی آرشیو');
+        }
+      }, 'رمز رئیس/معاون/Administrator برای بازیابی آرشیو');
+    }
+
+    /**
+     * نمایش آرشیو پشتیبانهای ذخیرهشده داخل برنامه
+     */
+    function showBackupLibraryList() {
+      requestPassword(function(auth) {
+        if (auth.type === 'instructor' && !hasPermission('backup', auth)) {
+          showAccessDenied('دسترسی پشتیبان برای مربیان فعال نیست.');
+          return;
+        }
+        const lib = getBackupLibrary();
+        const canRestore = hasPermission('restore', auth) || auth.type === 'boss' || auth.isAdmin;
+        let html;
+        if (!lib.length) {
+          html = '<p style="color:var(--muted)">هنوز نسخهای در شاخه آرشیو داخلی ذخیره نشده است.</p>';
+        } else {
+          html = '<p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;line-height:1.7">این نسخهها پس از پشتیبانگیری دستی/ارسال در خود برنامه نگه داشته میشوند تا در زمان نیاز فراخوانی شوند.</p>' +
+            lib.map((b, i) => `
+              <div style="margin-bottom:10px;padding:12px;background:#0f172a;border-radius:10px;border:1px solid var(--border)">
+                <div style="font-size:0.9rem;margin-bottom:8px">
+                  <strong>${i + 1}.</strong> ${escapeHtml(b.label)}
+                  <br><span style="color:var(--muted);font-size:0.8rem">رکورد: ${b.recordCount || '—'} ${b.note ? ' — ' + escapeHtml(b.note) : ''}</span>
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-success btn-sm" onclick="downloadLibraryBackup(${i})">دانلود</button>
+                  ${canRestore ? `<button type="button" class="btn btn-danger btn-sm" onclick="restoreLibraryBackup(${i})">بازیابی</button>` : ''}
+                </div>
+              </div>`).join('');
+        }
+        document.getElementById('detailTitle').textContent = 'آرشیو پشتیبان برنامه (شاخه داخلی)';
+        document.getElementById('detailBody').innerHTML = html;
+        const modalBtns = document.querySelector('#detailModal .btn-row');
+        if (modalBtns) modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+        document.getElementById('detailModal').classList.add('show');
+      }, 'برای مشاهده آرشیو پشتیبان، رمز مجاز را وارد کنید');
+    }
+
+    /**
+     * پاپآپ انتخاب سال(های) دوره برای یک مربی — سپس جدول و اکسل
+     */
+    function openInstructorYearCourses(nationalId, displayName) {
+      const nid = normalizeNationalId(nationalId);
+      const years = getInstructorCourseYears(nid);
+      if (!years.length) {
+        toast('دورهای با تاریخ معتبر برای این مربی ثبت نشده است');
+        return;
+      }
+      const yearChecks = years.map(y => `
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:0.9rem">
+          <input type="checkbox" class="year-pick-cb" value="${y}" checked style="width:18px;height:18px" />
+          سال ${y}
+        </label>`).join('');
+      document.getElementById('detailTitle').textContent = 'انتخاب سال دوره — ' + (displayName || '');
+      document.getElementById('detailBody').innerHTML = `
+        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;line-height:1.7">
+          سالهای موجود در دورههای این مربی را انتخاب کنید (میتوانید چند سال را با هم علامت بزنید). سپس جدول نام دوره، شروع و پایان نمایش داده میشود.
+        </p>
+        <div style="max-height:40vh;overflow:auto;margin-bottom:12px">${yearChecks}</div>
+        <button type="button" class="btn btn-primary" style="width:100%" onclick="showInstructorYearTable('${nid.replace(/'/g, '')}')">نمایش جدول دورهها</button>
+      `;
+      // keep detail modal open; override buttons
+      const modalBtns = document.querySelector('#detailModal .btn-row');
+      if (modalBtns) {
+        modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+        modalBtns.style.display = '';
+      }
+      document.getElementById('detailModal').classList.add('show');
+      // store name for excel
+      window._yearPickName = displayName || '';
+      window._yearPickNid = nid;
+    }
+
+    /**
+     * نمایش جدول دورههای فیلترشده + دکمه اکسل
+     */
+    function showInstructorYearTable(nid) {
+      const boxes = document.querySelectorAll('.year-pick-cb:checked');
+      const years = Array.from(boxes).map(b => b.value);
+      if (!years.length) {
+        toast('حداقل یک سال را انتخاب کنید');
+        return;
+      }
+      const courses = filterCoursesByYears(nid, years);
+      window._yearTableCourses = courses;
+      window._yearTableYears = years;
+      const name = window._yearPickName || '';
+      let rows = courses.map(r => `
+        <tr>
+          <td style="padding:8px;border:1px solid var(--border);text-align:right">${escapeHtml(r.course || '—')}</td>
+          <td style="padding:8px;border:1px solid var(--border);text-align:center;direction:ltr">${escapeHtml(r.startDate || '—')}</td>
+          <td style="padding:8px;border:1px solid var(--border);text-align:center;direction:ltr">${escapeHtml(r.endDate || '—')}</td>
+        </tr>`).join('');
+      if (!rows) rows = '<tr><td colspan="3" style="padding:12px;text-align:center;color:var(--muted)">دورهای در سالهای انتخابی نیست</td></tr>';
+      document.getElementById('detailTitle').textContent = 'جدول دورهها — ' + name;
+      document.getElementById('detailBody').innerHTML = `
+        <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px">سالهای انتخابی: ${years.join('، ')} — تعداد: ${courses.length}</p>
+        <div style="overflow:auto;max-height:50vh">
+          <table style="width:100%;border-collapse:collapse;font-size:0.85rem">
+            <thead>
+              <tr style="background:#0f172a">
+                <th style="padding:8px;border:1px solid var(--border)">نام دوره</th>
+                <th style="padding:8px;border:1px solid var(--border)">شروع دوره</th>
+                <th style="padding:8px;border:1px solid var(--border)">پایان دوره</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <button type="button" class="btn btn-success" style="width:100%;margin-top:12px" onclick="exportInstructorYearExcel()">⬇ خروجی اکسل همین جدول</button>
+        <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="openInstructorYearCourses(window._yearPickNid, window._yearPickName)">↩ انتخاب مجدد سال</button>
+      `;
+      const modalBtns = document.querySelector('#detailModal .btn-row');
+      if (modalBtns) modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+    }
+
+    /**
+     * خروجی اکسل فقط دورههای فیلترشده همین مربی
+     */
+    function exportInstructorYearExcel() {
+      const courses = window._yearTableCourses || [];
+      if (!courses.length) {
+        toast('ردیفی برای خروجی نیست');
+        return;
+      }
+      const years = (window._yearTableYears || []).join('-');
+      const name = (window._yearPickName || 'morabi').replace(/\s+/g, '_');
+      // CSV ساده سه ستونه مطابق جدول
+      const headers = ['نام دوره', 'شروع دوره', 'پایان دوره'];
+      const lines = [headers.join(',')];
+      courses.forEach(r => {
+        const cells = [r.course || '', r.startDate || '', r.endDate || ''].map(c => {
+          const s = String(c).replace(/"/g, '""');
+          return /[",\n]/.test(s) ? '"' + s + '"' : s;
+        });
+        lines.push(cells.join(','));
+      });
+      const bom = '\uFEFF';
+      const blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'doreha_' + name + '_sal_' + years + '.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('خروجی اکسل جدول دورهها آماده شد');
+    }
+
     function showAccessDenied(message) {
+
       document.getElementById('detailTitle').textContent = 'عدم دسترسی';
       document.getElementById('detailBody').innerHTML = `
         <div class="access-deny-box">
@@ -2784,7 +3070,7 @@
         resetForm();
         showPage('dashboard');
         renderDashboard();
-    try { updateManualBackupHintUI(); updateAutoBackupStatusUI(); } catch(e) {}
+    try { updateManualBackupHintUI(); updateAutoBackupStatusUI(); updateBackupLibraryStatusUI(); } catch(e) {}
         renderList();
       } catch (err) {
         toast('حافظه پر است. چند عکس را حذف کنید یا پشتیبان بگیرید.');
@@ -2811,9 +3097,20 @@
        * خروجی اکسل و گزارش با عکس از جزئیات مربی حذف شدهاند
        * تا دسترسی نقشمحور دور زده نشود. همه خروجیها فقط از صفحه ابزار.
        */
+      const nidSafe = normalizeNationalId(r.nationalId);
+      const dispName = ((r.name || '') + ' ' + (r.family || '')).trim();
       const exportHintHtml = `
-        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;font-size:0.85rem;color:var(--muted);line-height:1.7">
-          برای دریافت فایل اکسل یا گزارش با عکس، از صفحه <strong style="color:var(--primary)">ابزار</strong> و پس از ورود با رمز استفاده کنید.
+        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
+          <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:8px"
+            onclick="openInstructorYearCourses('${nidSafe.replace(/'/g, '')}', '${dispName.replace(/'/g, ' ')}')">
+            📊 جدول دورههای این مربی بر اساس سال + اکسل
+          </button>
+          <p style="font-size:0.8rem;color:var(--muted);line-height:1.7">
+            ابتدا سال یا چند سال را انتخاب میکنید؛ سپس نام دوره، شروع و پایان در جدول دیده میشود و قابل خروجی اکسل است.
+          </p>
+          <p style="font-size:0.8rem;color:var(--muted);line-height:1.7;margin-top:6px">
+            خروجی کامل سایر گزارشها از صفحه <strong style="color:var(--primary)">ابزار</strong> است.
+          </p>
         </div>`;
 
       // لاگ تغییرات
@@ -2942,11 +3239,11 @@
         const role = getCurrentRole();
         // دوره تمامشده: فقط رئیس حق حذف دارد
         if (isCourseEnded(r)) {
-          if (role !== 'boss') {
+          if (role !== 'boss' && !auth.isAdmin) {
             toast('این دوره به پایان رسیده؛ فقط رئیس مرکز میتواند آن را حذف کند');
             return;
           }
-        } else if (role !== 'boss' && role !== 'deputy') {
+        } else if (role !== 'boss' && role !== 'deputy' && !auth.isAdmin) {
           toast('فقط رئیس یا معاون مرکز میتوانند حذف کنند');
           return;
         }
@@ -3308,14 +3605,20 @@
           return;
         }
         const payload = buildFullBackupPayload();
-        downloadBackupPayload(payload, makeBackupLabel(new Date()));
+        const label = makeBackupLabel(new Date());
+        downloadBackupPayload(payload, label);
+        archiveBackupToLibrary(payload, label, 'پشتیبان دستی');
         setLastManualBackupAt();
-        toast('پشتیبان کامل دانلود شد');
+        toast('پشتیبان دانلود و در آرشیو داخلی برنامه ذخیره شد');
       }, 'برای دانلود پشتیبان، رمز مجاز را وارد کنید');
     }
 
     /**
      * دانلود پشتیبان + باز کردن بله رئیس و معاون (نه کارشناسان بهعنوان گیرنده)
+     */
+    /**
+     * پشتیبان + ارسال به بله فقط روی لینکهای معتبر ثبتشده در کارت رئیس/معاون
+     * همزمان نسخه در آرشیو داخلی برنامه ذخیره میشود
      */
     function handleSendBackupToBale() {
       requestPassword(function(auth) {
@@ -3328,25 +3631,36 @@
           showAccessDenied('دسترسی مجاز نیست.');
           return;
         }
-        const payload = buildFullBackupPayload();
-        downloadBackupPayload(payload, makeBackupLabel(new Date()));
-        toast('پشتیبان دانلود شد');
-
         const staff = getStaff();
         const links = [];
-        if (staff.boss && staff.boss.bale) links.push({ title: 'رئیس مرکز', url: staff.boss.bale.trim() });
-        if (staff.deputy && staff.deputy.bale) links.push({ title: 'معاون مرکز', url: staff.deputy.bale.trim() });
+        if (staff.boss && staff.boss.bale && isValidBaleUrl(staff.boss.bale)) {
+          links.push({ title: 'رئیس مرکز', url: staff.boss.bale.trim() });
+        } else if (staff.boss && staff.boss.bale) {
+          toast('لینک بله رئیس نامعتبر است — در کارت رئیس اصلاح کنید');
+        }
+        if (staff.deputy && staff.deputy.bale && isValidBaleUrl(staff.deputy.bale)) {
+          links.push({ title: 'معاون مرکز', url: staff.deputy.bale.trim() });
+        }
         if (links.length === 0) {
-          toast('لینک بله رئیس یا معاون ثبت نشده است');
+          showAccessDenied('لینک بله معتبر برای رئیس یا معاون در منوی مسئولان ثبت نشده است. ابتدا در کارت رئیس/معاون لینک بله را ذخیره کنید.');
           return;
         }
-        let delay = 500;
+
+        const payload = buildFullBackupPayload();
+        const label = makeBackupLabel(new Date());
+        downloadBackupPayload(payload, label);
+        const archived = archiveBackupToLibrary(payload, label, 'ارسال به بله: ' + links.map(l => l.title).join('، '));
+        setLastManualBackupAt();
+
+        let delay = 400;
         links.forEach(l => {
-          setTimeout(() => { try { window.open(l.url, '_blank'); } catch (e) {} }, delay);
-          delay += 400;
+          setTimeout(function() {
+            try { window.open(l.url, '_blank', 'noopener,noreferrer'); } catch (e) {}
+          }, delay);
+          delay += 500;
         });
-        toast('صفحه بله رئیس/معاون باز میشود — فایل را ارسال کنید');
-      }, 'برای ارسال پشتیبان به بله، رمز خود را وارد کنید');
+        toast((archived ? 'آرشیو داخلی ذخیره شد. ' : '') + 'فایل دانلود شد و صفحه بله (' + links.map(l => l.title).join(' و ') + ') باز میشود — فایل را آنجا ارسال کنید');
+      }, 'برای ارسال پشتیبان به بله، رمز مجاز را وارد کنید');
     }
 
     /**
@@ -3769,7 +4083,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۸ • دکمه سبز و برجسته
+          نسخه ۲.۹ • جدول سال و آرشیو پشتیبان
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
