@@ -649,34 +649,21 @@
       <button class="btn btn-primary" id="notifBtn" onclick="requestNotification()">فعالسازی نوتیفیکیشن</button>
     </div>
 
-    <!-- پشتیبانگیری و بازیابی امن -->
+    <!-- پشتیبان: یک کلید واحد — بقیه امکانات داخل همان پنل -->
     <div class="card" style="margin-top:12px">
       <h3 style="margin-bottom:12px">پشتیبانگیری و بازیابی</h3>
       <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;line-height:1.75">
-        • هر ۷۵ ثانیه تا <strong>۳ نسخه خودکار</strong> در حافظه همین مرورگر ذخیره میشود.<br>
-        • قبل از هر بازیابی، از وضعیت فعلی یک نسخه محافظتی گرفته میشود تا احتمال از دست رفتن کمتر شود.<br>
-        • بازیابی فقط با رمز <strong>رئیس / معاون / Administrator</strong> و پس از پیشنمایش و تأیید دو مرحلهای.<br>
-        • حتماً پشتیبان دستی را هم روی بله رئیس نگه دارید (حافظه مرورگر بهتنهایی کافی نیست).
+        همه عملیات پشتیبان (دانلود JSON، ارسال به بله، نسخههای خودکار، آرشیو داخلی، بازیابی از فایل)
+        از طریق <strong>یک کلید</strong> زیر در دسترس است تا منو شلوغ نباشد.
       </p>
-      <div id="autoBackupStatus" style="font-size:0.8rem;color:var(--muted);margin-bottom:10px"></div>
-      <div id="manualBackupHint" style="font-size:0.8rem;color:var(--warning);margin-bottom:10px"></div>
+      <div id="autoBackupStatus" style="font-size:0.8rem;color:var(--muted);margin-bottom:8px"></div>
+      <div id="manualBackupHint" style="font-size:0.8rem;color:var(--warning);margin-bottom:8px"></div>
       <div id="backupLibraryStatus" style="font-size:0.8rem;color:var(--muted);margin-bottom:10px"></div>
-      <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="handleManualBackupClick()">
-        ⬇ دانلود پشتیبان کامل (JSON)
+      <button class="btn btn-primary" style="width:100%" onclick="openUnifiedBackupPanel()">
+        ⬇ دانلود پشتیبان کامل (JSON) — مرکز عملیات پشتیبان
       </button>
-      <button class="btn btn-primary" style="margin-bottom:8px;width:100%" onclick="handleSendBackupToBale()">
-        📤 دانلود پشتیبان + ارسال به بله (لینک ثبتشده)
-      </button>
-      <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="showAutoBackupsList()">
-        📦 نسخههای خودکار (دانلود / بازیابی مستقیم)
-      </button>
-      <button class="btn btn-secondary" style="margin-bottom:8px;width:100%" onclick="showBackupLibraryList()">
-        🗂 آرشیو پشتیبان داخل برنامه (شاخه پشتیبانگیری)
-      </button>
-      <label class="btn btn-danger" style="display:block;text-align:center;cursor:pointer;width:100%" id="restoreBackupLabel">
-        ↺ بازیابی از فایل پشتیبان (با پیشنمایش)
-        <input type="file" accept=".json" style="display:none" onchange="handleImportBackup(event)" />
-      </label>
+      <!-- input مخفی بازیابی فایل؛ از داخل پنل یکپارچه صدا زده میشود -->
+      <input type="file" id="unifiedRestoreFileInput" accept=".json" style="display:none" onchange="handleImportBackup(event)" />
     </div>
 
     <div class="card" style="margin-top:12px">
@@ -690,7 +677,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۹.۱ — جدول دورهها همیشه در پایین جزئیات مربی
+        نسخه ۲.۱۰ — ناوبری رزرو + پشتیبان یکپارچه
       </p>
       <button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="openHelpGuide()">
         ❓ راهنمای جامع برنامه
@@ -698,7 +685,30 @@
     </div>
   </div>
 
-  <!-- Bottom Navigation -->
+
+  <!-- صفحات رزرو برای منوهای آینده -->
+  <div class="page" id="page-reserve1">
+    <div class="card">
+      <h3 style="margin-bottom:12px">رزرو ۱</h3>
+      <p style="font-size:0.9rem;color:var(--muted);line-height:1.8">
+        این صفحه برای منوی جدید رزرو شده است. محتوا و فرمهای مورد نیاز در مرحله بعد با هماهنگی شما پیادهسازی میشود.
+      </p>
+    </div>
+  </div>
+  <div class="page" id="page-reserve2">
+    <div class="card">
+      <h3 style="margin-bottom:12px">رزرو ۲</h3>
+      <p style="font-size:0.9rem;color:var(--muted);line-height:1.8">
+        این صفحه برای منوی دوم رزرو شده است. پس از تعیین نیازمندی، امکانات آن اضافه خواهد شد.
+      </p>
+    </div>
+  </div>
+
+  <!--
+    ناوبری پایین: دکمه «ثبت» حذف شد چون با دکمه آبی داشبورد تکراری بود.
+    ثبت مربی فقط از داشبورد (آبی) و زندان/کانون از داشبورد (سبز).
+    رزرو ۱ و رزرو ۲ برای منوهای آینده رزرو شدهاند.
+  -->
   <div class="bottom-nav">
     <button class="nav-btn active" data-page="dashboard" onclick="showPage('dashboard')">
       <span class="ico">📊</span> داشبورد
@@ -706,8 +716,11 @@
     <button class="nav-btn" data-page="list" onclick="showPage('list')">
       <span class="ico">📋</span> لیست
     </button>
-    <button class="nav-btn" data-page="add" onclick="showPage('add')">
-      <span class="ico">＋</span> ثبت
+    <button class="nav-btn" data-page="reserve1" onclick="showPage('reserve1')">
+      <span class="ico">①</span> رزرو ۱
+    </button>
+    <button class="nav-btn" data-page="reserve2" onclick="showPage('reserve2')">
+      <span class="ico">②</span> رزرو ۲
     </button>
     <button class="nav-btn" data-page="tools" onclick="showPage('tools')">
       <span class="ico">⚙️</span> ابزار
@@ -2497,7 +2510,7 @@
      * وگرنه بعد از ورود موفق رئیس، ذخیره بهاشتباه «اجازه ندارید» میدهد.
      */
     function showPage(name) {
-      if (name === 'dashboard' || name === 'list' || name === 'tools') {
+      if (name === 'dashboard' || name === 'list' || name === 'tools' || name === 'reserve1' || name === 'reserve2') {
         clearAuthSession();
       }
       document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -3610,7 +3623,62 @@
      * دانلود دستی پشتیبان — رئیس، معاون، کارشناس
      * مربی اجازه ندارد
      */
+    /**
+     * پنل یکپارچه پشتیبان: یک ورودی از ابزار
+     * امکانات قبلی (دانلود، بله، خودکار، آرشیو، بازیابی فایل) حذف نشدهاند؛
+     * فقط از منوی شلوغ ابزار به داخل این پنل منتقل شدهاند.
+     */
+    function openUnifiedBackupPanel() {
+      requestPassword(function(auth) {
+        if (auth.type === 'instructor' && !hasPermission('backup', auth)) {
+          showAccessDenied('دسترسی پشتیبانگیری برای مربیان فعال نیست.');
+          return;
+        }
+        if (!hasPermission('backup', auth) && auth.type !== 'boss' && !auth.isAdmin &&
+            auth.type !== 'deputy' && auth.type !== 'exam' && auth.type !== 'edu') {
+          showAccessDenied('دسترسی مجاز نیست.');
+          return;
+        }
+        const canRestore = hasPermission('restore', auth) || auth.type === 'boss' || auth.isAdmin;
+        const autoN = getAutoBackups().length;
+        const libN = getBackupLibrary().length;
+        document.getElementById('detailTitle').textContent = 'مرکز عملیات پشتیبان';
+        document.getElementById('detailBody').innerHTML = `
+          <p style="font-size:0.85rem;color:var(--muted);line-height:1.75;margin-bottom:14px">
+            ابتدا <strong>دانلود JSON</strong> را بزنید (نسخه در آرشیو داخلی هم ذخیره میشود).
+            در صورت نیاز از گزینههای زیر استفاده کنید.
+          </p>
+          <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:8px" onclick="handleManualBackupClick()">
+            ⬇ فقط دانلود پشتیبان کامل (JSON)
+          </button>
+          <button type="button" class="btn btn-success" style="width:100%;margin-bottom:8px" onclick="handleSendBackupToBale()">
+            📤 دانلود + باز در آرشیو + باز کردن بله (لینک ثبتشده رئیس/معاون)
+          </button>
+          <button type="button" class="btn btn-secondary" style="width:100%;margin-bottom:8px" onclick="showAutoBackupsList()">
+            📦 نسخههای خودکار (${autoN} از ۳) — دانلود / بازیابی
+          </button>
+          <button type="button" class="btn btn-secondary" style="width:100%;margin-bottom:8px" onclick="showBackupLibraryList()">
+            🗂 آرشیو داخلی برنامه (${libN} نسخه)
+          </button>
+          ${canRestore ? `
+          <button type="button" class="btn btn-danger" style="width:100%;margin-bottom:8px"
+            onclick="document.getElementById('unifiedRestoreFileInput').click()">
+            ↺ بازیابی از فایل پشتیبان (با پیشنمایش)
+          </button>` : `
+          <p style="font-size:0.8rem;color:var(--muted);margin-top:8px">بازیابی از فایل فقط برای رئیس / معاون / Administrator فعال است.</p>
+          `}
+        `;
+        const modalBtns = document.querySelector('#detailModal .btn-row');
+        if (modalBtns) {
+          modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+          modalBtns.style.display = '';
+        }
+        document.getElementById('detailModal').classList.add('show');
+      }, 'برای مرکز عملیات پشتیبان، رمز مجاز را وارد کنید');
+    }
+
     function handleManualBackupClick() {
+
       requestPassword(function(auth) {
         const role = getCurrentRole();
         if (role === 'instructor') {
@@ -4026,7 +4094,7 @@
         <p style="color:var(--muted);margin-bottom:6px">• <strong>دکمه سبز:</strong> «＋ ثبت زندانها و کانون / دوره جدید» — مسیر جدا برای زندانها و کانون (در حال تکمیل فرم تخصصی).</p>
         <p style="color:var(--muted);margin-bottom:6px">• هر دو دکمه در حالت عادی برجسته و هنگام لمس/کلیک فرورفته نمایش داده میشوند.</p>
         <p style="color:var(--muted);margin-bottom:6px">• <strong>لیست:</strong> جستجو بر اساس نام یا کد ملی و فیلتر وضعیت (فعال، رو به اتمام، تمام شده).</p>
-        <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت:</strong> فرم ثبت مربی جدید یا دوره جدید؛ امکان انتخاب مربی قبلی برای پر شدن خودکار مشخصات.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت مربی:</strong> فقط از دکمه آبی داشبورد. <strong>زندان/کانون:</strong> دکمه سبز داشبورد. ناوبری پایین دیگر دکمه ثبت ندارد (رزرو ۱ و ۲ برای آینده).</p>
         <p style="color:var(--muted);margin-bottom:10px">• <strong>ابزار:</strong> خروجی اکسل یکپارچه + بله، گزارش HTML با عکس (با انتخاب دوره و نقش)، نوتیفیکیشن، پشتیبان، درباره و راهنما.</p>
 
         <h4 style="color:var(--primary);margin:14px 0 8px">۳. مسئولان مرکز (کارتهای رنگی)</h4>
@@ -4104,7 +4172,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۹.۱ • جدول پایین پرتال مربی
+          نسخه ۲.۱۰ • رزرو و پشتیبان یکپارچه
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
