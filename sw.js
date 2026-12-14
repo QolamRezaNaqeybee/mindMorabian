@@ -2,7 +2,7 @@
    تغییر CACHE_NAME باعث میشود مرورگر کش قدیمی را دور بریزد
    و فایلهای جدید (از جمله index.html) را دوباره بگیرد.
 */
-const CACHE_NAME = 'morabian-v291';
+const CACHE_NAME = 'morabian-v210';
 const ASSETS = [
   './',
   './index.html',
