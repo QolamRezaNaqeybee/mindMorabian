@@ -690,7 +690,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۹ — جدول سالانه مربی + آرشیو پشتیبان + بله
+        نسخه ۲.۹.۱ — جدول دورهها همیشه در پایین جزئیات مربی
       </p>
       <button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="openHelpGuide()">
         ❓ راهنمای جامع برنامه
@@ -1686,65 +1686,80 @@
     }
 
     /**
-     * پاپآپ انتخاب سال(های) دوره برای یک مربی — سپس جدول و اکسل
+     * ساخت HTML بخش پایین پرتال مربی:
+     * انتخاب چندسال + جدول نام دوره / شروع / پایان + اکسل
+     * این بخش همیشه زیر مشخصات مربی در openDetail دیده میشود (نه فقط با یک دکمه پنهان)
      */
-    function openInstructorYearCourses(nationalId, displayName) {
+    function buildInstructorCoursesPanelHtml(nationalId, displayName) {
       const nid = normalizeNationalId(nationalId);
       const years = getInstructorCourseYears(nid);
+      window._yearPickNid = nid;
+      window._yearPickName = displayName || '';
+
       if (!years.length) {
-        toast('دورهای با تاریخ معتبر برای این مربی ثبت نشده است');
-        return;
+        return `
+          <div id="instructorCoursesPanel" style="margin-top:18px;border-top:2px solid var(--primary);padding-top:14px">
+            <h4 style="font-size:0.95rem;margin-bottom:8px;color:var(--primary)">📋 جدول دورههای این مربی</h4>
+            <p style="color:var(--muted);font-size:0.85rem">دورهای با تاریخ معتبر برای نمایش جدول ثبت نشده است.</p>
+          </div>`;
       }
+
       const yearChecks = years.map(y => `
-        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:0.9rem">
-          <input type="checkbox" class="year-pick-cb" value="${y}" checked style="width:18px;height:18px" />
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0 0 8px 10px;font-size:0.82rem;background:#0f172a;padding:6px 10px;border-radius:8px;border:1px solid var(--border)">
+          <input type="checkbox" class="year-pick-cb" value="${y}" checked
+            onchange="refreshInstructorCoursesTable()" style="width:16px;height:16px" />
           سال ${y}
         </label>`).join('');
-      document.getElementById('detailTitle').textContent = 'انتخاب سال دوره — ' + (displayName || '');
-      document.getElementById('detailBody').innerHTML = `
-        <p style="font-size:0.85rem;color:var(--muted);margin-bottom:12px;line-height:1.7">
-          سالهای موجود در دورههای این مربی را انتخاب کنید (میتوانید چند سال را با هم علامت بزنید). سپس جدول نام دوره، شروع و پایان نمایش داده میشود.
-        </p>
-        <div style="max-height:40vh;overflow:auto;margin-bottom:12px">${yearChecks}</div>
-        <button type="button" class="btn btn-primary" style="width:100%" onclick="showInstructorYearTable('${nid.replace(/'/g, '')}')">نمایش جدول دورهها</button>
-      `;
-      // keep detail modal open; override buttons
-      const modalBtns = document.querySelector('#detailModal .btn-row');
-      if (modalBtns) {
-        modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
-        modalBtns.style.display = '';
-      }
-      document.getElementById('detailModal').classList.add('show');
-      // store name for excel
-      window._yearPickName = displayName || '';
-      window._yearPickNid = nid;
+
+      return `
+        <div id="instructorCoursesPanel" style="margin-top:18px;border-top:2px solid var(--primary);padding-top:14px">
+          <h4 style="font-size:0.95rem;margin-bottom:8px;color:var(--primary)">📋 جدول دورههای این مربی</h4>
+          <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;line-height:1.7">
+            سال یا چند سال را انتخاب کنید. جدول پایین همان لحظه بهروز میشود.
+          </p>
+          <div style="margin-bottom:12px">${yearChecks}</div>
+          <div id="instructorCoursesTableWrap"></div>
+          <button type="button" class="btn btn-success" style="width:100%;margin-top:10px" onclick="exportInstructorYearExcel()">
+            ⬇ خروجی اکسل جدول (همین مربی — سالهای انتخابی)
+          </button>
+        </div>`;
     }
 
     /**
-     * نمایش جدول دورههای فیلترشده + دکمه اکسل
+     * پر کردن جدول داخل پنل پایین جزئیات مربی بر اساس چکباکس سالها
      */
-    function showInstructorYearTable(nid) {
+    function refreshInstructorCoursesTable() {
+      const nid = window._yearPickNid;
+      if (!nid) return;
       const boxes = document.querySelectorAll('.year-pick-cb:checked');
       const years = Array.from(boxes).map(b => b.value);
+      const wrap = document.getElementById('instructorCoursesTableWrap');
+      if (!wrap) return;
+
       if (!years.length) {
-        toast('حداقل یک سال را انتخاب کنید');
+        window._yearTableCourses = [];
+        window._yearTableYears = [];
+        wrap.innerHTML = '<p style="color:var(--warning);font-size:0.85rem;padding:8px">حداقل یک سال را تیک بزنید.</p>';
         return;
       }
+
       const courses = filterCoursesByYears(nid, years);
       window._yearTableCourses = courses;
       window._yearTableYears = years;
-      const name = window._yearPickName || '';
+
       let rows = courses.map(r => `
         <tr>
           <td style="padding:8px;border:1px solid var(--border);text-align:right">${escapeHtml(r.course || '—')}</td>
           <td style="padding:8px;border:1px solid var(--border);text-align:center;direction:ltr">${escapeHtml(r.startDate || '—')}</td>
           <td style="padding:8px;border:1px solid var(--border);text-align:center;direction:ltr">${escapeHtml(r.endDate || '—')}</td>
         </tr>`).join('');
-      if (!rows) rows = '<tr><td colspan="3" style="padding:12px;text-align:center;color:var(--muted)">دورهای در سالهای انتخابی نیست</td></tr>';
-      document.getElementById('detailTitle').textContent = 'جدول دورهها — ' + name;
-      document.getElementById('detailBody').innerHTML = `
-        <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px">سالهای انتخابی: ${years.join('، ')} — تعداد: ${courses.length}</p>
-        <div style="overflow:auto;max-height:50vh">
+      if (!rows) {
+        rows = '<tr><td colspan="3" style="padding:12px;text-align:center;color:var(--muted)">در سالهای انتخابی دورهای نیست</td></tr>';
+      }
+
+      wrap.innerHTML = `
+        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:8px">سالها: ${years.join('، ')} — تعداد ردیف: ${courses.length}</p>
+        <div style="overflow:auto;max-height:42vh">
           <table style="width:100%;border-collapse:collapse;font-size:0.85rem">
             <thead>
               <tr style="background:#0f172a">
@@ -1755,12 +1770,28 @@
             </thead>
             <tbody>${rows}</tbody>
           </table>
-        </div>
-        <button type="button" class="btn btn-success" style="width:100%;margin-top:12px" onclick="exportInstructorYearExcel()">⬇ خروجی اکسل همین جدول</button>
-        <button type="button" class="btn btn-secondary" style="width:100%;margin-top:8px" onclick="openInstructorYearCourses(window._yearPickNid, window._yearPickName)">↩ انتخاب مجدد سال</button>
-      `;
-      const modalBtns = document.querySelector('#detailModal .btn-row');
-      if (modalBtns) modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+        </div>`;
+    }
+
+    /**
+     * سازگاری با دکمه قدیمی (در صورت وجود): همان پنل سال/جدول
+     */
+    function openInstructorYearCourses(nationalId, displayName) {
+      // اگر جزئیات مربی باز است، فقط اسکرول به پنل
+      const panel = document.getElementById('instructorCoursesPanel');
+      if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast('جدول دورهها در پایین همین صفحه است');
+        return;
+      }
+      // در غیر این صورت جزئیات را با همان مربی باز کن
+      const rec = getCoursesByNationalId(nationalId)[0];
+      if (rec) openDetail(rec.id);
+      else toast('رکوردی برای این مربی یافت نشد');
+    }
+
+    function showInstructorYearTable(nid) {
+      refreshInstructorCoursesTable();
     }
 
     /**
@@ -1769,12 +1800,11 @@
     function exportInstructorYearExcel() {
       const courses = window._yearTableCourses || [];
       if (!courses.length) {
-        toast('ردیفی برای خروجی نیست');
+        toast('ردیفی برای خروجی نیست — سال را انتخاب کنید');
         return;
       }
       const years = (window._yearTableYears || []).join('-');
       const name = (window._yearPickName || 'morabi').replace(/\s+/g, '_');
-      // CSV ساده سه ستونه مطابق جدول
       const headers = ['نام دوره', 'شروع دوره', 'پایان دوره'];
       const lines = [headers.join(',')];
       courses.forEach(r => {
@@ -3099,19 +3129,8 @@
        */
       const nidSafe = normalizeNationalId(r.nationalId);
       const dispName = ((r.name || '') + ' ' + (r.family || '')).trim();
-      const exportHintHtml = `
-        <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px">
-          <button type="button" class="btn btn-primary" style="width:100%;margin-bottom:8px"
-            onclick="openInstructorYearCourses('${nidSafe.replace(/'/g, '')}', '${dispName.replace(/'/g, ' ')}')">
-            📊 جدول دورههای این مربی بر اساس سال + اکسل
-          </button>
-          <p style="font-size:0.8rem;color:var(--muted);line-height:1.7">
-            ابتدا سال یا چند سال را انتخاب میکنید؛ سپس نام دوره، شروع و پایان در جدول دیده میشود و قابل خروجی اکسل است.
-          </p>
-          <p style="font-size:0.8rem;color:var(--muted);line-height:1.7;margin-top:6px">
-            خروجی کامل سایر گزارشها از صفحه <strong style="color:var(--primary)">ابزار</strong> است.
-          </p>
-        </div>`;
+      // پنل سال + جدول همیشه در پایین جزئیات (پرتال مربی)
+      const exportHintHtml = buildInstructorCoursesPanelHtml(nidSafe, dispName);
 
       // لاگ تغییرات
       const logHtml = `
@@ -3145,6 +3164,8 @@
         </div>
       `;
       document.getElementById('detailModal').classList.add('show');
+      // پر کردن جدول دورهها در پایین صفحه جزئیات
+      try { refreshInstructorCoursesTable(); } catch (e) { console.warn(e); }
     }
 
     /**
@@ -4083,7 +4104,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۹ • جدول سال و آرشیو پشتیبان
+          نسخه ۲.۹.۱ • جدول پایین پرتال مربی
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
