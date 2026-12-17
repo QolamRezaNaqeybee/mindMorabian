@@ -5,9 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#1e40af" />
   <meta name="description" content="مدیریت مربیان و دوره های مرکز فنی و حرفه ای شماره ۸ شهید سیدابراهیم رئیسی" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="مربیان مرکز ۸" />
+  <meta name="application-name" content="مربیان مرکز ۸" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" href="icon-192.png" type="image/png" />
+  <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180" />
   <title>مدیریت مربیان مرکز ۸</title>
   <style>
     :root {
@@ -321,6 +326,40 @@
       white-space: nowrap; max-width: 90vw;
     }
     .toast.show { opacity: 1; }
+
+    /* بنر نصب برنامه روی گوشی (فاز A — زیرساخت PWA) */
+    .install-banner {
+      display: none;
+      margin: 0 0 12px 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(59,130,246,0.45);
+      background: linear-gradient(135deg, rgba(30,64,175,0.55), rgba(15,23,42,0.95));
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+    }
+    .install-banner.show { display: block; }
+    .install-banner h4 {
+      font-size: 0.92rem;
+      margin-bottom: 6px;
+      color: #93c5fd;
+    }
+    .install-banner p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.7;
+      margin-bottom: 10px;
+    }
+    .install-banner .install-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .install-banner .install-actions .btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+    }
     
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0;
@@ -420,6 +459,20 @@
 
   <!-- Dashboard -->
   <div class="page active" id="page-dashboard">
+    <!-- بنر نصب PWA — فاز A -->
+    <div class="install-banner" id="installBanner">
+      <h4>نصب برنامه روی گوشی</h4>
+      <p id="installBannerText">
+        برای دسترسی سریعتر، این سامانه را مثل یک اپ روی صفحه اصلی گوشی نصب کنید.
+        دادهها روی همین دستگاه میماند و پس از نصب، از آیکون «مربیان مرکز ۸» باز میشود.
+      </p>
+      <div class="install-actions">
+        <button type="button" class="btn btn-primary" id="installAppBtn" onclick="promptPwaInstall()">نصب روی گوشی</button>
+        <button type="button" class="btn btn-secondary" onclick="dismissInstallBanner(true)">الان نه</button>
+        <button type="button" class="btn btn-secondary" onclick="showInstallHelp()">راهنمای نصب</button>
+      </div>
+    </div>
+
 
     <!-- کادر مسئولان مرکز -->
     <div id="staffSection" style="margin-bottom:16px;"></div>
@@ -677,9 +730,15 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۰ — ناوبری رزرو + پشتیبان یکپارچه
+        نسخه ۲.۱۱ — فاز A نصب PWA (مانیفست، آیکون، بنر نصب)
       </p>
-      <button type="button" class="btn btn-secondary" style="margin-top:12px" onclick="openHelpGuide()">
+      <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
+        📲 نصب برنامه روی گوشی
+      </button>
+      <button type="button" class="btn btn-secondary" style="margin-top:8px;width:100%" onclick="showInstallHelp()">
+        راهنمای نصب (اندروید / آیفون)
+      </button>
+      <button type="button" class="btn btn-secondary" style="margin-top:8px;width:100%" onclick="openHelpGuide()">
         ❓ راهنمای جامع برنامه
       </button>
     </div>
@@ -4172,7 +4231,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۰ • رزرو و پشتیبان یکپارچه
+          نسخه ۲.۱۱ • زیرساخت نصب روی گوشی
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
@@ -4183,17 +4242,133 @@
       clearAuthSession();
     }
 
+    // ==================== نصب PWA (فاز A) ====================
+    /**
+     * رویداد beforeinstallprompt فقط روی کروم/اندروید (با شرایط PWA) میآید.
+     * آن را نگه میداریم تا دکمه «نصب روی گوشی» بتواند دیالوگ سیستم را باز کند.
+     */
+    let deferredPwaPrompt = null;
+    const INSTALL_DISMISS_KEY = 'morabian_install_banner_dismissed_v1';
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      tryShowInstallBanner();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPwaPrompt = null;
+      dismissInstallBanner(false);
+      toast('برنامه روی گوشی نصب شد');
+    });
+
+    function isRunningAsInstalledPwa() {
+      try {
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+        if (window.navigator.standalone === true) return true; // iOS Safari
+      } catch (e) {}
+      return false;
+    }
+
+    function tryShowInstallBanner() {
+      const banner = document.getElementById('installBanner');
+      if (!banner) return;
+      if (isRunningAsInstalledPwa()) {
+        banner.classList.remove('show');
+        return;
+      }
+      if (localStorage.getItem(INSTALL_DISMISS_KEY) === '1') {
+        banner.classList.remove('show');
+        return;
+      }
+      // حتی بدون deferred prompt، راهنما را نشان بده (مثلاً iOS)
+      banner.classList.add('show');
+    }
+
+    function dismissInstallBanner(persist) {
+      const banner = document.getElementById('installBanner');
+      if (banner) banner.classList.remove('show');
+      if (persist) {
+        try { localStorage.setItem(INSTALL_DISMISS_KEY, '1'); } catch (e) {}
+      }
+    }
+
+    /**
+     * تلاش برای باز کردن دیالوگ نصب سیستم؛ در غیر این صورت راهنمای دستی
+     */
+    async function promptPwaInstall() {
+      if (isRunningAsInstalledPwa()) {
+        toast('برنامه هماکنون بهصورت نصبشده باز شده است');
+        return;
+      }
+      if (deferredPwaPrompt) {
+        try {
+          deferredPwaPrompt.prompt();
+          const choice = await deferredPwaPrompt.userChoice;
+          deferredPwaPrompt = null;
+          if (choice && choice.outcome === 'accepted') {
+            dismissInstallBanner(false);
+            toast('در حال نصب…');
+          } else {
+            toast('نصب لغو شد — هر وقت خواستید از ابزار یا داشبورد دوباره بزنید');
+          }
+          return;
+        } catch (e) {
+          console.warn(e);
+        }
+      }
+      showInstallHelp();
+    }
+
+    /**
+     * راهنمای نصب دستی اندروید (Chrome) و آیفون (Safari)
+     */
+    function showInstallHelp() {
+      document.getElementById('detailTitle').textContent = 'راهنمای نصب روی گوشی';
+      document.getElementById('detailBody').innerHTML = `
+        <div style="font-size:0.88rem;line-height:1.85;color:var(--text)">
+          <p style="margin-bottom:12px;color:var(--muted)">با نصب، میانبر «مربیان مرکز ۸» روی صفحه اصلی میآید و برنامه تقریباً مثل اپ فولاسکرین باز میشود.</p>
+          <h4 style="color:#93c5fd;margin-bottom:6px">اندروید — Chrome</h4>
+          <ol style="padding-right:18px;margin-bottom:14px;color:var(--muted)">
+            <li>همین صفحه را در <strong style="color:var(--text)">Chrome</strong> باز کنید (نه وبویو پیامرسان اگر نصب کار نکرد).</li>
+            <li>منوی ⋮ بالای مرورگر → <strong style="color:var(--text)">نصب برنامه</strong> یا <strong style="color:var(--text)">Add to Home screen</strong>.</li>
+            <li>اگر دکمه «نصب روی گوشی» در داشبورد فعال بود، همان را بزنید تا دیالوگ سیستم باز شود.</li>
+          </ol>
+          <h4 style="color:#93c5fd;margin-bottom:6px">آیفون — Safari</h4>
+          <ol style="padding-right:18px;margin-bottom:14px;color:var(--muted)">
+            <li>سایت را در <strong style="color:var(--text)">Safari</strong> باز کنید.</li>
+            <li>دکمه Share (مربع با فلش) → <strong style="color:var(--text)">Add to Home Screen</strong> / افزودن به صفحه اصلی.</li>
+            <li>نام را تأیید کنید و Add بزنید.</li>
+          </ol>
+          <p style="color:var(--warning);font-size:0.82rem">نکته: برای بهروزرسانی بعد از نسخه جدید، یکبار برنامه را ببندید و دوباره از آیکون باز کنید؛ در صورت لزوم کش مرورگر را خالی کنید.</p>
+        </div>`;
+      const modalBtns = document.querySelector('#detailModal .btn-row');
+      if (modalBtns) {
+        modalBtns.innerHTML = '<button class="btn btn-secondary" onclick="closeDetail()">بستن</button>';
+        modalBtns.style.display = '';
+      }
+      document.getElementById('detailModal').classList.add('show');
+    }
+
     // ==================== Init ====================
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          tryShowInstallBanner();
+        }).catch(() => {
+          tryShowInstallBanner();
+        });
       });
+    } else {
+      window.addEventListener('load', tryShowInstallBanner);
     }
 
     renderDashboard();
     startHeaderClock();
     startAutoBackupTimer();
     updateAutoBackupStatusUI();
+    try { updateBackupLibraryStatusUI(); } catch (e) {}
+    tryShowInstallBanner();
 
     document.getElementById('detailModal').addEventListener('click', (e) => {
       if (e.target.id === 'detailModal') closeDetail();
