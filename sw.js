@@ -1,14 +1,16 @@
-/* Service Worker — نسخه morabian-v29
+/* Service Worker — نسخه morabian-v211
+   فاز A: کش مانیفست و آیکونها برای نصب PWA و کار آفلاین اولیه
    تغییر CACHE_NAME باعث میشود مرورگر کش قدیمی را دور بریزد
    و فایلهای جدید (از جمله index.html) را دوباره بگیرد.
 */
-const CACHE_NAME = 'morabian-v210';
+const CACHE_NAME = 'morabian-v211';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
