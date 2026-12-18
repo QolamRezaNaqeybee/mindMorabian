@@ -769,7 +769,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۳.۱ — رفع خرابی + زنجیره آزمون کامل
+        نسخه ۲.۱۳.۳ — اکسل داخل کادر مربی + دسترسی + ستون مراحل
       </p>
       <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
         📲 نصب برنامه روی گوشی
@@ -1066,7 +1066,7 @@
           register: true,
           editInstructor: true,
           deleteInstructor: true,
-          excel: true,
+          excel: false,
           backup: true,
           restore: true,
           editStaffNonBoss: true
@@ -1269,9 +1269,9 @@
       if (!auth || !auth.type) return false;
       const role = auth.type;
 
-      // دوره تمامشده: فقط رئیس یا Administrator
+      // دوره تمامشده: رئیس / Administrator / مسئول آزمون (برای مراحل آزمون و گواهی)
       if (isCourseEnded(record)) {
-        return role === 'boss' || !!auth.isAdmin;
+        return role === 'boss' || role === 'exam' || !!auth.isAdmin;
       }
 
       if (role === 'boss' || auth.isAdmin) return true;
@@ -1809,8 +1809,8 @@
 
       if (!years.length) {
         return `
-          <div id="instructorCoursesPanel" style="margin-top:18px;border-top:2px solid var(--primary);padding-top:14px">
-            <h4 style="font-size:0.95rem;margin-bottom:8px;color:var(--primary)">📋 جدول دورههای این مربی</h4>
+          <div id="instructorCoursesPanel" class="instructor-work-box" style="margin-top:14px;border:1px solid var(--primary);border-radius:12px;padding:12px;background:#0b1220">
+            <h4 style="font-size:0.95rem;margin-bottom:8px;color:var(--primary)">📋 کادر کاری مربی — جدول دورهها</h4>
             <p style="color:var(--muted);font-size:0.85rem">دورهای با تاریخ معتبر برای نمایش جدول ثبت نشده است.</p>
           </div>`;
       }
@@ -1823,22 +1823,23 @@
         </label>`).join('');
 
       return `
-        <div id="instructorCoursesPanel" style="margin-top:18px;border-top:2px solid var(--primary);padding-top:14px">
-          <h4 style="font-size:0.95rem;margin-bottom:8px;color:var(--primary)">📋 جدول دورههای این مربی</h4>
+        <div id="instructorCoursesPanel" class="instructor-work-box" style="margin-top:14px;border:1px solid var(--primary);border-radius:12px;padding:12px;background:#0b1220">
+          <h4 style="font-size:0.95rem;margin-bottom:8px;color:var(--primary)">📋 کادر کاری مربی — جدول دورهها و خروجی</h4>
           <p style="font-size:0.8rem;color:var(--muted);margin-bottom:10px;line-height:1.7">
-            سال یا چند سال را انتخاب کنید. جدول پایین همان لحظه بهروز میشود.
+            سال را انتخاب کنید. جدول و دکمه خروجی اکسل فقط داخل همین کادر است.
+            خروجی اکسل: مربی فقط خودش؛ رئیس همه؛ معاون/مدیران فقط در صورت فعال بودن تیک دسترسی.
           </p>
           <div style="margin-bottom:12px">${yearChecks}</div>
-          <div id="instructorCoursesTableWrap"></div>
-          <button type="button" class="btn btn-success" style="width:100%;margin-top:10px" onclick="exportInstructorYearExcel()">
-            ⬇ خروجی اکسل جدول (همین مربی — سالهای انتخابی)
-          </button>
+          <div id="instructorCoursesTableWrap" style="border:1px solid var(--border);border-radius:10px;padding:8px;background:#0f172a"></div>
+          <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border)">
+            <button type="button" class="btn btn-success" style="width:100%" onclick="exportInstructorYearExcel()">
+              ⬇ خروجی اکسل همین مربی (سالهای انتخابی)
+            </button>
+          </div>
         </div>`;
     }
 
-    /**
-     * پر کردن جدول داخل پنل پایین جزئیات مربی بر اساس چکباکس سالها
-     */
+
     function refreshInstructorCoursesTable() {
       const nid = window._yearPickNid;
       if (!nid) return;
@@ -1909,31 +1910,36 @@
      * خروجی اکسل فقط دورههای فیلترشده همین مربی
      */
     function exportInstructorYearExcel() {
-      const courses = window._yearTableCourses || [];
-      if (!courses.length) {
-        toast('ردیفی برای خروجی نیست — سال را انتخاب کنید');
-        return;
-      }
-      const years = (window._yearTableYears || []).join('-');
-      const name = (window._yearPickName || 'morabi').replace(/\s+/g, '_');
-      const headers = ['نام دوره', 'شروع دوره', 'پایان دوره'];
-      const lines = [headers.join(',')];
-      courses.forEach(r => {
-        const cells = [r.course || '', r.startDate || '', r.endDate || ''].map(c => {
-          const s = String(c).replace(/"/g, '""');
-          return /[",\n]/.test(s) ? '"' + s + '"' : s;
-        });
-        lines.push(cells.join(','));
-      });
-      const bom = '\uFEFF';
-      const blob = new Blob([bom + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'doreha_' + name + '_sal_' + years + '.csv';
-      a.click();
-      URL.revokeObjectURL(a.href);
-      toast('خروجی اکسل جدول دورهها آماده شد');
+      requestPassword(function(auth) {
+        var nid = window._yearPickNid || '';
+        if (!canExportExcelForNationalId(nid, auth)) {
+          showAccessDenied('خروجی اکسل این مربی برای نقش شما مجاز نیست. مربی فقط خودش؛ رئیس همه؛ بقیه فقط با تیک دسترسی excel.');
+          return;
+        }
+        // تاریخهای فرم جدول را تازه کن
+        try { refreshInstructorCoursesTable(); } catch (e) {}
+        var courses = window._yearTableCourses || [];
+        if (!courses.length) {
+          toast('ردیفی برای خروجی نیست — سال را انتخاب کنید');
+          return;
+        }
+        // مربی: فقط دورههای خودش (اطمینان مضاعف)
+        if (auth.type === 'instructor') {
+          var my = normalizeNationalId(auth.nationalId);
+          courses = courses.filter(function(r) { return normalizeNationalId(r.nationalId) === my; });
+        }
+        if (!courses.length) {
+          toast('دورهای برای خروجی مجاز نیست');
+          return;
+        }
+        var csv = buildCsvFromRecords(courses);
+        var years = (window._yearTableYears || []).join('-');
+        var name = (window._yearPickName || 'morabi').replace(/\s+/g, '_');
+        downloadCsvFile(csv, 'doreha_' + name + '_sal_' + years + '.csv');
+        toast('خروجی اکسل آماده شد (' + courses.length + ' ردیف)');
+      }, 'برای خروجی اکسل، رمز مجاز را وارد کنید');
     }
+
 
     function showAccessDenied(message) {
 
@@ -3186,6 +3192,35 @@
       return unlocked ? 'available' : 'locked';
     }
 
+    /**
+     * آیا این نقش اجازه خروجی اکسل برای یک مربی مشخص را دارد؟
+     * پیشفرض: مربی فقط خودش | رئیس همه | معاون/آزمون/آموزش فقط اگر تیک excel در سطوح دسترسی روشن باشد
+     */
+    function canExportExcelForNationalId(targetNid, authOverride) {
+      var auth = authOverride || (isAuthValid() ? currentAuth : null);
+      if (!auth || !auth.type) return false;
+      if (auth.isAdmin || auth.type === 'boss') return true;
+      var target = normalizeNationalId(targetNid);
+      if (auth.type === 'instructor') {
+        if (!hasPermission('excelSelf', auth) && !hasPermission('excel', auth)) return false;
+        return normalizeNationalId(auth.nationalId) === target;
+      }
+      // معاون و کارشناسان: فقط با تیک excel در پنل رئیس
+      if (auth.type === 'deputy' || auth.type === 'exam' || auth.type === 'edu') {
+        return hasPermission('excel', auth);
+      }
+      return false;
+    }
+
+    function canExportExcelAny(authOverride) {
+      var auth = authOverride || (isAuthValid() ? currentAuth : null);
+      if (!auth || !auth.type) return false;
+      if (auth.isAdmin || auth.type === 'boss') return true;
+      if (auth.type === 'instructor') return hasPermission('excelSelf', auth) || hasPermission('excel', auth);
+      if (auth.type === 'deputy' || auth.type === 'exam' || auth.type === 'edu') return hasPermission('excel', auth);
+      return false;
+    }
+
     function canEditExamPipeline(authOverride) {
       var auth = authOverride || (isAuthValid() ? currentAuth : null);
       if (!auth) return false;
@@ -3232,16 +3267,38 @@
 
     function collectExamPipelineFromForm() {
       var pipe = emptyExamPipeline();
+      var draft = window._examPipelineDraft || {};
       EXAM_PIPELINE_STEPS.forEach(function(meta) {
         var tickEl = document.querySelector('.pipe-step[data-step="' + meta.key + '"] .pipe-tick');
         var input = document.getElementById('pipe-date-' + meta.key);
         var isDone = !!(tickEl && tickEl.classList.contains('done'));
-        pipe[meta.key] = {
-          done: isDone,
-          date: input ? String(input.value || '').trim() : ''
-        };
+        if (!isDone && draft[meta.key] && draft[meta.key].done) isDone = true;
+        var dateVal = input ? String(input.value || '').trim() : '';
+        if (!dateVal && draft[meta.key] && draft[meta.key].date) dateVal = String(draft[meta.key].date).trim();
+        pipe[meta.key] = { done: isDone, date: dateVal };
       });
       return pipe;
+    }
+
+    /**
+     * خواندن نهایی زنجیره برای ذخیره:
+     * اولویت با مقدار داخل کادر تاریخ روی فرم است تا تاریخ تایپشده از دست نرود
+     */
+    function readExamPipelineForSave() {
+      var fromForm = collectExamPipelineFromForm();
+      var draft = normalizeExamPipeline(window._examPipelineDraft || {});
+      var out = emptyExamPipeline();
+      EXAM_PIPELINE_STEPS.forEach(function(meta) {
+        var f = fromForm[meta.key] || { done: false, date: '' };
+        var d = draft[meta.key] || { done: false, date: '' };
+        var done = !!(f.done || d.done);
+        var date = (f.date || d.date || '').trim();
+        // ارقام فارسی تاریخ را یکدست کن
+        if (date && typeof toEnglishDigits === 'function') date = toEnglishDigits(date);
+        out[meta.key] = { done: done, date: date };
+      });
+      window._examPipelineDraft = out;
+      return out;
     }
 
     function togglePipelineStep(stepKey) {
@@ -3264,7 +3321,9 @@
           cur.done = false;
         } else {
           cur.done = true;
-          toast('مرحله فعال شد — تاریخ را در کادر زیر وارد کنید');
+          var inp = document.getElementById('pipe-date-' + stepKey);
+          if (inp && inp.value.trim()) cur.date = inp.value.trim();
+          toast('مرحله فعال شد — تاریخ را در کادر زیر وارد و ذخیره کنید');
         }
         pipe[stepKey] = cur;
         if (!cur.done) {
@@ -3417,20 +3476,20 @@
         passwordToSave = pass1;
       }
 
-      // زنجیره آزمون از فرم (اگر ماژول موجود باشد)
-      var examPipeline = (typeof normalizeExamPipeline === 'function')
-        ? normalizeExamPipeline(window._examPipelineDraft || (typeof collectExamPipelineFromForm === 'function' ? collectExamPipelineFromForm() : {}))
-        : {};
+      // زنجیره آزمون: تاریخ از کادر فرم + وضعیت تیک از پیشنویس
+      var examPipeline = (typeof readExamPipelineForSave === 'function')
+        ? readExamPipelineForSave()
+        : (typeof normalizeExamPipeline === 'function' ? normalizeExamPipeline({}) : {});
       if (typeof EXAM_PIPELINE_STEPS !== 'undefined') {
         for (var pi = 0; pi < EXAM_PIPELINE_STEPS.length; pi++) {
           var meta = EXAM_PIPELINE_STEPS[pi];
           var st = examPipeline[meta.key] || {};
           if (st.done && !st.date) {
-            toast('برای مرحله «' + meta.title + '» تاریخ را وارد کنید یا تیک را بردارید');
+            toast('برای «' + meta.title + '» تاریخ را وارد کنید (مثال ۱۴۰۴/۰۱/۱۵) یا تیک سبز را بردارید');
             return;
           }
           if (st.done && st.date && typeof parseJalali === 'function' && !parseJalali(st.date)) {
-            toast('فرمت تاریخ مرحله «' + meta.title + '» نامعتبر است');
+            toast('فرمت تاریخ «' + meta.title + '» نادرست است. مثل ۱۴۰۴/۰۱/۱۵ بنویسید');
             return;
           }
         }
@@ -3446,6 +3505,7 @@
             ...old,
             course, courseCode, name, family, nationalId, phone, startDate, endDate,
             traineeCount, passCount, hours, notes, bale, days,
+            examPipeline: examPipeline,
             photo: currentPhotoData,
             updatedAt: new Date().toISOString()
           };
@@ -3498,8 +3558,11 @@
     try { updateManualBackupHintUI(); updateAutoBackupStatusUI(); updateBackupLibraryStatusUI(); } catch(e) {}
         renderList();
       } catch (err) {
-        toast('حافظه پر است. چند عکس را حذف کنید یا پشتیبان بگیرید.');
         console.error(err);
+        var msg = (err && err.name === 'QuotaExceededError')
+          ? 'حافظه پر است. چند عکس را حذف کنید یا پشتیبان بگیرید.'
+          : ('خطا در ذخیره: ' + ((err && err.message) ? err.message : 'نامشخص'));
+        toast(msg);
       }
     }
 
@@ -3681,24 +3744,47 @@
      * ساخت محتوای CSV از آرایه رکوردها
      */
     function buildCsvFromRecords(records) {
-      const headers = ['نام دوره','کد دوره','نام','فامیل','کد ملی','شماره تماس','شروع دوره','تعداد کارآموز','پایان دوره','تعداد قبولی','روز مانده','ساعات','روزهای کلاس','وضعیت','یادداشت'];
-      const rows = records.map(r => {
+      const pipeHeaders = (typeof EXAM_PIPELINE_STEPS !== 'undefined')
+        ? EXAM_PIPELINE_STEPS.map(function(s) { return s.title + ' (وضعیت)'; }).concat(
+            EXAM_PIPELINE_STEPS.map(function(s) { return s.dateLabel; })
+          )
+        : [];
+      const headers = [
+        'نام دوره','کد دوره','نام','فامیل','کد ملی','شماره تماس',
+        'شروع دوره','تعداد کارآموز','پایان دوره','تعداد قبولی','روز مانده','ساعات',
+        'روزهای کلاس','وضعیت','یادداشت','لینک بله'
+      ].concat(pipeHeaders);
+      const rows = records.map(function(r) {
         const st = getStatus(r);
         const stLabel = st === 'active' ? 'فعال' : st === 'soon' ? 'رو به اتمام' : st === 'ended' ? 'تمام شده' : '';
         const left = daysUntil(r.endDate);
-        return [
+        const pipe = (typeof normalizeExamPipeline === 'function') ? normalizeExamPipeline(r.examPipeline) : {};
+        const base = [
           r.course, r.courseCode || '', r.name, r.family, r.nationalId, r.phone || '',
           r.startDate, r.traineeCount || '', r.endDate, r.passCount || '',
           left !== null ? left : '',
-          r.hours || '', formatDays(r.days), stLabel, r.notes || ''
-        ].map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(',');
+          r.hours || '', formatDays(r.days), stLabel, r.notes || '', r.bale || ''
+        ];
+        const pipeStatus = (typeof EXAM_PIPELINE_STEPS !== 'undefined')
+          ? EXAM_PIPELINE_STEPS.map(function(s) {
+              var x = pipe[s.key] || {};
+              return x.done ? 'انجام شده' : 'انجام نشده';
+            })
+          : [];
+        const pipeDates = (typeof EXAM_PIPELINE_STEPS !== 'undefined')
+          ? EXAM_PIPELINE_STEPS.map(function(s) {
+              var x = pipe[s.key] || {};
+              return x.date || '';
+            })
+          : [];
+        return base.concat(pipeStatus).concat(pipeDates)
+          .map(function(cell) { return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"'; })
+          .join(',');
       });
       return '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
     }
 
-    /**
-     * دانلود فایل CSV
-     */
+
     function downloadCsvFile(csv, filename) {
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -3727,20 +3813,16 @@
      */
     function handleUnifiedExcelExport() {
       requestPassword(function(auth) {
-        const role = getCurrentRole();
-        if (role === 'exam' || role === 'edu') {
-          showAccessDenied('دسترسی فقط مخصوص ریاست و معاون و مربیان محترم میباشد .');
+        if (!canExportExcelAny(auth)) {
+          showAccessDenied('خروجی اکسل برای نقش شما فعال نیست. پیشفرض: مربی (فقط خودش) و رئیس (همه). معاون/مدیران با تیک دسترسی excel در پنل رئیس.');
           return;
         }
-        if (role === 'instructor') {
+        if (auth.type === 'instructor') {
           showCoursePickerModal('excel', 'instructor');
           return;
         }
-        if (role === 'boss' || role === 'deputy') {
-          showCoursePickerModal('excel', 'manager');
-          return;
-        }
-        showAccessDenied('دسترسی فقط مخصوص ریاست و معاون و مربیان محترم میباشد .');
+        // رئیس و کسانی که excel دارند → انتخاب چند مربی
+        showCoursePickerModal('excel', 'manager');
       }, 'برای خروجی اکسل، رمز خود را وارد کنید');
     }
 
@@ -4557,7 +4639,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۳.۱ • رفع باز نشدن جزئیات + مراحل آزمون
+          نسخه ۲.۱۳.۳ • اکسل و دسترسی نقشها
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
