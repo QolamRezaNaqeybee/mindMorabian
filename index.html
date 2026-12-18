@@ -480,6 +480,65 @@
     }
     .staff-name { font-weight: 700; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .staff-meta { font-size: 0.7rem; opacity: 0.75; margin-top: 2px; }
+  
+    .diagram-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 520px) {
+      .diagram-kpi-grid { grid-template-columns: 1fr 1fr 1fr; }
+    }
+    .diagram-kpi {
+      border-radius: 14px;
+      padding: 12px 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(145deg, rgba(30,41,59,0.95), rgba(15,23,42,0.98));
+      min-height: 88px;
+    }
+    .diagram-kpi .n {
+      font-size: 1.35rem;
+      font-weight: 800;
+      margin-top: 6px;
+      direction: ltr;
+      text-align: right;
+    }
+    .diagram-kpi .l {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .diagram-charts-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      justify-content: center;
+    }
+    .diagram-chart-box {
+      text-align: center;
+      background: #0b1220;
+      border-radius: 14px;
+      padding: 10px;
+      border: 1px solid var(--border);
+    }
+    .diagram-chart-title {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #93c5fd;
+    }
+    .diagram-report {
+      font-size: 0.88rem;
+      line-height: 2;
+      color: var(--text);
+      text-align: justify;
+      background: #0b1220;
+      border-radius: 12px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      max-height: 55vh;
+      overflow: auto;
+    }
+
   </style>
 </head>
 <body>
@@ -797,7 +856,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۳.۴ — ورود اکسل مربیان توسط رئیس
+        نسخه ۲.۱۴ — دیاگرام کل و گزارش مدیریتی
       </p>
       <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
         📲 نصب برنامه روی گوشی
@@ -815,10 +874,38 @@
   <!-- صفحات رزرو برای منوهای آینده -->
   <div class="page" id="page-reserve1">
     <div class="card">
-      <h3 style="margin-bottom:12px">رزرو ۱</h3>
-      <p style="font-size:0.9rem;color:var(--muted);line-height:1.8">
-        این صفحه برای منوی جدید رزرو شده است. محتوا و فرمهای مورد نیاز در مرحله بعد با هماهنگی شما پیادهسازی میشود.
+      <h3 style="margin-bottom:8px">دیاگرام کل — آمار تصویری مرکز ۸</h3>
+      <p style="font-size:0.8rem;color:var(--muted);line-height:1.7;margin-bottom:12px">
+        نمودارها بر اساس دادههای ثبتشده در همین برنامه محاسبه میشوند.
+        فیلدهای «حاشیه استان» و «جنسیت» در صورت نبود داده جداگانه، با فرض فعلی شفاف نمایش داده میشوند.
       </p>
+      <div id="diagramKpiGrid" class="diagram-kpi-grid"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 style="margin-bottom:10px">نمودارهای دایرهای</h3>
+      <div class="diagram-charts-wrap">
+        <div class="diagram-chart-box">
+          <canvas id="pieCourses" width="280" height="280"></canvas>
+          <div class="diagram-chart-title">ترکیب وضعیت دورهها</div>
+        </div>
+        <div class="diagram-chart-box">
+          <canvas id="piePeople" width="280" height="280"></canvas>
+          <div class="diagram-chart-title">کارآموز و قبولی</div>
+        </div>
+        <div class="diagram-chart-box">
+          <canvas id="pieScope" width="280" height="280"></canvas>
+          <div class="diagram-chart-title">مرکز ۸ و حواشی (در صورت تفکیک)</div>
+        </div>
+      </div>
+      <div id="diagramLegend" style="margin-top:12px;font-size:0.82rem;color:var(--muted);line-height:1.8"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 style="margin-bottom:10px">گزارش مبسوط مدیریتی</h3>
+      <div id="diagramReportText" class="diagram-report" dir="rtl"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button type="button" class="btn btn-primary" style="flex:1;min-width:140px" onclick="exportDiagramPdf()">⬇ خروجی PDF گزارش + نمودار</button>
+        <button type="button" class="btn btn-success" style="flex:1;min-width:140px" onclick="exportDiagramDocx()">⬇ خروجی DOCX گزارش + نمودار</button>
+      </div>
     </div>
   </div>
   <div class="page" id="page-reserve2">
@@ -843,7 +930,7 @@
       <span class="ico">📋</span> لیست
     </button>
     <button class="nav-btn" data-page="reserve1" onclick="showPage('reserve1')">
-      <span class="ico">①</span> رزرو ۱
+      <span class="ico">📊</span> دیاگرام کل
     </button>
     <button class="nav-btn" data-page="reserve2" onclick="showPage('reserve2')">
       <span class="ico">②</span> رزرو ۲
@@ -2724,6 +2811,7 @@
       });
       if (name === 'dashboard') renderDashboard();
       if (name === 'list') renderList();
+      if (name === 'reserve1') { try { renderDiagramPage(); } catch (e) { console.warn(e); } }
       if (name === 'add') {
         try {
           if (typeof bindEndDatePipelineRefresh === 'function') bindEndDatePipelineRefresh();
@@ -3855,6 +3943,280 @@
      * شروع ورود اکسل توسط رئیس — انتخاب فایل پس از رمز
      * source: 'tools' | 'staff' برای input مربوطه
      */
+
+    // ==================== دیاگرام کل — آمار و گزارش ====================
+    /**
+     * محاسبه آمار از رکوردهای موجود
+     * فرضها (تا افزودن فیلدهای تخصصی):
+     * - همه رکوردهای فعلی متعلق به «مرکز ۸» هستند مگر فیلد scope=periphery
+     * - جنسیت در داده فعلی نیست → صفر با برچسب «ثبتنشده»
+     * - برگزار شده: پایان گذشته یا وضعیت ended
+     * - در حال برگزاری: active/soon
+     * - برگزار نشده: شروع در آینده
+     */
+    function computeDiagramStats() {
+      var records = getRecords();
+      var nowCoursesHeld = 0, center8Courses = 0, peripheryCourses = 0;
+      var fields = {};
+      var peopleAll = 0, peopleCenter = 0, peoplePeriphery = 0;
+      var passAll = 0, passCenter = 0, passPeriphery = 0;
+      var activeCourses = 0, notHeld = 0;
+      var male = 0, female = 0, genderUnknown = 0;
+
+      records.forEach(function(r) {
+        var scope = String(r.scope || r.locationScope || 'center8').toLowerCase();
+        var isPeriphery = (scope === 'periphery' || scope === 'havaashi' || scope === 'حاشیه');
+        var st = getStatus(r);
+        var trainees = parseInt(toEnglishDigits(String(r.traineeCount || '0')), 10);
+        if (isNaN(trainees) || trainees < 0) trainees = 0;
+        var passes = parseInt(toEnglishDigits(String(r.passCount || '0')), 10);
+        if (isNaN(passes) || passes < 0) passes = 0;
+
+        var courseName = String(r.course || '').trim() || 'بدون نام';
+        fields[courseName] = true;
+
+        if (st === 'active' || st === 'soon') activeCourses++;
+        var startLeft = daysUntil(r.startDate);
+        var notStarted = (startLeft !== null && startLeft > 0);
+        if (notStarted && st !== 'ended') notHeld++;
+        if (st === 'ended' || (typeof isCourseEnded === 'function' && isCourseEnded(r))) nowCoursesHeld++;
+
+        if (isPeriphery) {
+          peripheryCourses++;
+          peoplePeriphery += trainees;
+          passPeriphery += passes;
+        } else {
+          center8Courses++;
+          peopleCenter += trainees;
+          passCenter += passes;
+        }
+        peopleAll += trainees;
+        passAll += passes;
+
+        var g = String(r.gender || r.sex || '').trim();
+        if (g === 'مرد' || g === 'male' || g === 'M') male += trainees || 1;
+        else if (g === 'زن' || g === 'female' || g === 'F') female += trainees || 1;
+        else genderUnknown += trainees || 0;
+      });
+
+      return {
+        totalHeldCenterAndPeriphery: nowCoursesHeld,
+        center8Courses: center8Courses,
+        peripheryCourses: peripheryCourses,
+        fieldsCount: Object.keys(fields).length,
+        peopleAll: peopleAll,
+        peopleCenter: peopleCenter,
+        peoplePeriphery: peoplePeriphery,
+        passAll: passAll,
+        passCenter: passCenter,
+        passPeriphery: passPeriphery,
+        activeCourses: activeCourses,
+        notHeld: notHeld,
+        male: male,
+        female: female,
+        genderUnknown: genderUnknown,
+        totalRecords: records.length
+      };
+    }
+
+    function drawPieChart(canvasId, slices) {
+      var canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      var ctx = canvas.getContext('2d');
+      var w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      var total = 0;
+      slices.forEach(function(s) { total += Math.max(0, Number(s.value) || 0); });
+      if (total <= 0) {
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.arc(w/2, h/2, Math.min(w,h)*0.36, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px Tahoma';
+        ctx.textAlign = 'center';
+        ctx.fillText('دادهای نیست', w/2, h/2);
+        return;
+      }
+      var cx = w/2, cy = h/2, r = Math.min(w,h)*0.38;
+      var angle = -Math.PI/2;
+      slices.forEach(function(s) {
+        var v = Math.max(0, Number(s.value) || 0);
+        var slice = (v / total) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, angle, angle + slice);
+        ctx.closePath();
+        ctx.fillStyle = s.color;
+        ctx.fill();
+        angle += slice;
+      });
+      // donut hole
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.52, 0, Math.PI * 2);
+      ctx.fillStyle = '#0b1220';
+      ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = 'bold 16px Tahoma';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(total), cx, cy);
+    }
+
+    function buildDiagramReportHtml(stats) {
+      var s = stats;
+      var today = '';
+      try {
+        // نمایش ساده تاریخ میلادی/متنی
+        today = new Date().toLocaleDateString('fa-IR');
+      } catch (e) {
+        today = new Date().toISOString().slice(0, 10);
+      }
+      return (
+        '<p style="margin-bottom:10px"><strong>بسمه تعالی</strong></p>' +
+        '<p>ریاست محترم مرکز / مقامات محترم اداره کل آموزش فنی و حرفهای و مدیریت زندان — با سلام و احترام؛</p>' +
+        '<p>به استحضار میرساند گزارش آماری «سامانه مدیریت مربیان و دورههای مرکز شماره ۸ شهید سید ابراهیم رئیسی — زندان وکیلآباد مشهد» در تاریخ <strong>' + today + '</strong> به شرح زیر تقدیم میگردد. ارقام مستخرج از بانک داده ثبتشده در برنامه است و مبنای تصمیمسازی عملیاتی قرار میگیرد.</p>' +
+        '<p><strong>الف) نمای کلی دورهها:</strong> مجموع دورههای ثبتشده <strong>' + s.totalRecords + '</strong> مورد است. از این میان، دورههای برگزارشده (پایانیافته) <strong>' + s.totalHeldCenterAndPeriphery + '</strong>، دورههای در حال برگزاری <strong>' + s.activeCourses + '</strong>، و دورههای هنوز آغازنشده <strong>' + s.notHeld + '</strong> احصا گردیده است. تعداد رشتههای متمایز آموزشی <strong>' + s.fieldsCount + '</strong> رشته میباشد.</p>' +
+        '<p><strong>ب) قلمرو مکانی:</strong> با وضعیت فعلی داده، دورههای منتسب به خود مرکز ۸ <strong>' + s.center8Courses + '</strong> و موارد نشانگذاریشده بهعنوان حاشیه استان <strong>' + s.peripheryCourses + '</strong> است. در صورت تکمیل فیلد تفکیک مکانی در ثبت دورهها، دقت این بخش افزایش خواهد یافت.</p>' +
+        '<p><strong>ج) منابع انسانی کارآموز:</strong> مجموع نفرات ثبتشده در دورهها <strong>' + s.peopleAll + '</strong> نفر (مرکز ۸: <strong>' + s.peopleCenter + '</strong> — حاشیه: <strong>' + s.peoplePeriphery + '</strong>) است. تفکیک جنسیتی در صورت ثبت فیلد جنسیت گزارش میشود؛ وضعیت فعلی مرد <strong>' + s.male + '</strong>، زن <strong>' + s.female + '</strong>، و بدون ثبت جنسیت/تجمیعی <strong>' + s.genderUnknown + '</strong> میباشد.</p>' +
+        '<p><strong>د) نتایج قبولی:</strong> تعداد قبولی ثبتشده در کل <strong>' + s.passAll + '</strong> (مرکز ۸: <strong>' + s.passCenter + '</strong> — حاشیه: <strong>' + s.passPeriphery + '</strong>) است که شاخص اثربخشی آموزش مهارتی در محیط مرکز را نشان میدهد.</p>' +
+        '<p><strong>هـ) جمعبندی مدیریتی:</strong> استمرار ثبت دقیق دورهها، تکمیل مراحل آزمون و گواهی، و پشتیبانگیری منظم، شرط صحت این آمار برای سطوح ستادی زندان و سازمان آموزش فنی و حرفهای است. این سامانه امکان رصد لحظهای و تهیه خروجی مستند را فراهم آورده است.</p>' +
+        '<p style="margin-top:12px">با احترام<br>سامانه مدیریت مربیان مرکز ۸</p>'
+      );
+    }
+
+    function renderDiagramPage() {
+      var stats = computeDiagramStats();
+      window._diagramStats = stats;
+
+      var kpis = [
+        { l: '۱) کل دورههای برگزارشده مرکز ۸ و حواشی', n: stats.totalHeldCenterAndPeriphery, c: '#38bdf8' },
+        { l: '۲) تعداد دورههای خود مرکز ۸', n: stats.center8Courses, c: '#818cf8' },
+        { l: '۳) تعداد رشتهها', n: stats.fieldsCount, c: '#c084fc' },
+        { l: '۴) تعداد کل نفرات (مرکز + حاشیه)', n: stats.peopleAll, c: '#34d399' },
+        { l: '۵) نفرات مرد / زن مرکز ۸', n: stats.male + ' / ' + stats.female, c: '#fbbf24' },
+        { l: '۶) تعداد قبولی مرکز و حواشی', n: stats.passAll, c: '#fb7185' },
+        { l: '۷) تعداد قبولی خود مرکز ۸', n: stats.passCenter, c: '#f472b6' },
+        { l: '۸) دورههای در حال برگزاری', n: stats.activeCourses, c: '#2dd4bf' },
+        { l: '۹) دورههای برگزارنشده', n: stats.notHeld, c: '#94a3b8' }
+      ];
+      var grid = document.getElementById('diagramKpiGrid');
+      if (grid) {
+        grid.innerHTML = kpis.map(function(k) {
+          return '<div class="diagram-kpi" style="box-shadow:0 0 0 1px ' + k.c + '33">' +
+            '<div class="l">' + k.l + '</div>' +
+            '<div class="n" style="color:' + k.c + '">' + k.n + '</div></div>';
+        }).join('');
+      }
+
+      drawPieChart('pieCourses', [
+        { value: stats.totalHeldCenterAndPeriphery, color: '#38bdf8', label: 'برگزارشده' },
+        { value: stats.activeCourses, color: '#2dd4bf', label: 'در حال برگزاری' },
+        { value: stats.notHeld, color: '#64748b', label: 'برگزارنشده' }
+      ]);
+      drawPieChart('piePeople', [
+        { value: stats.passAll, color: '#fb7185', label: 'قبولی' },
+        { value: Math.max(0, stats.peopleAll - stats.passAll), color: '#334155', label: 'سایر/در جریان' }
+      ]);
+      drawPieChart('pieScope', [
+        { value: stats.center8Courses, color: '#818cf8', label: 'مرکز ۸' },
+        { value: Math.max(stats.peripheryCourses, 0), color: '#fbbf24', label: 'حواشی' }
+      ]);
+
+      var leg = document.getElementById('diagramLegend');
+      if (leg) {
+        leg.innerHTML = 'راهنما: آبیفیروزهای = برگزارشده | سبزآبی = در حال برگزاری | خاکستری = برگزارنشده | صورتی = قبولی | بنفش = مرکز ۸ | طلایی = حاشیه. ' +
+          'رشتههای متمایز: <strong style="color:#c084fc">' + stats.fieldsCount + '</strong>';
+      }
+      var rep = document.getElementById('diagramReportText');
+      if (rep) rep.innerHTML = buildDiagramReportHtml(stats);
+    }
+
+    function getDiagramChartDataUrls() {
+      var ids = ['pieCourses', 'piePeople', 'pieScope'];
+      var out = [];
+      ids.forEach(function(id) {
+        var c = document.getElementById(id);
+        if (c) out.push({ id: id, url: c.toDataURL('image/png') });
+      });
+      return out;
+    }
+
+    function exportDiagramPdf() {
+      try { renderDiagramPage(); } catch (e) {}
+      var stats = window._diagramStats || computeDiagramStats();
+      var charts = getDiagramChartDataUrls();
+      var w = window.open('', '_blank');
+      if (!w) {
+        toast('اجازه پاپآپ را بدهید تا PDF ساخته شود');
+        return;
+      }
+      var imgs = charts.map(function(c, i) {
+        return '<div style="text-align:center;margin:12px 0"><img src="' + c.url + '" style="max-width:240px"/><div style="font-size:12px;color:#334155">' +
+          (['ترکیب وضعیت دورهها','کارآموز و قبولی','مرکز ۸ و حواشی'][i] || '') + '</div></div>';
+      }).join('');
+      w.document.write('<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"/>' +
+        '<title>گزارش دیاگرام کل مرکز ۸</title>' +
+        '<style>body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;padding:24px;color:#0f172a;line-height:2}' +
+        'h1{font-size:18px;text-align:center} .kpi{display:inline-block;width:46%;margin:1%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;vertical-align:top}' +
+        '@media print{button{display:none}}</style></head><body>' +
+        '<h1>گزارش آماری و دیاگرام — مرکز فنی و حرفهای شماره ۸</h1>' +
+        '<div>' +
+        '<div class="kpi">برگزارشده: ' + stats.totalHeldCenterAndPeriphery + '</div>' +
+        '<div class="kpi">مرکز ۸: ' + stats.center8Courses + '</div>' +
+        '<div class="kpi">رشتهها: ' + stats.fieldsCount + '</div>' +
+        '<div class="kpi">نفرات کل: ' + stats.peopleAll + '</div>' +
+        '<div class="kpi">مرد/زن: ' + stats.male + ' / ' + stats.female + '</div>' +
+        '<div class="kpi">قبولی کل: ' + stats.passAll + '</div>' +
+        '<div class="kpi">قبولی مرکز: ' + stats.passCenter + '</div>' +
+        '<div class="kpi">در حال برگزاری: ' + stats.activeCourses + '</div>' +
+        '<div class="kpi">برگزارنشده: ' + stats.notHeld + '</div>' +
+        '</div>' + imgs +
+        '<div style="margin-top:16px">' + buildDiagramReportHtml(stats) + '</div>' +
+        '<p style="text-align:center;margin-top:20px"><button onclick="window.print()">چاپ / ذخیره PDF</button></p>' +
+        '</body></html>');
+      w.document.close();
+      setTimeout(function() { try { w.print(); } catch (e) {} }, 600);
+      toast('پنجره چاپ/PDF باز شد');
+    }
+
+    function exportDiagramDocx() {
+      try { renderDiagramPage(); } catch (e) {}
+      var stats = window._diagramStats || computeDiagramStats();
+      var charts = getDiagramChartDataUrls();
+      var imgs = charts.map(function(c, i) {
+        return '<p align="center"><img src="' + c.url + '" width="220"/><br/><span>' +
+          (['ترکیب وضعیت دورهها','کارآموز و قبولی','مرکز ۸ و حواشی'][i] || '') + '</span></p>';
+      }).join('');
+      // HTML قابل باز شدن در Word با RTL فارسی
+      var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' +
+        '<head><meta charset="utf-8"><title>گزارش دیاگرام مرکز ۸</title>' +
+        '<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->' +
+        '<style>body{font-family:Tahoma,Arial;direction:rtl;text-align:justify;line-height:2} h1{text-align:center;font-size:16pt}</style></head>' +
+        '<body dir="rtl" lang="fa">' +
+        '<h1>گزارش آماری دیاگرام کل — مرکز شماره ۸</h1>' +
+        '<table width="100%" border="1" cellpadding="6" style="border-collapse:collapse;font-size:11pt">' +
+        '<tr><td>کل دورههای برگزارشده (مرکز و حواشی)</td><td>' + stats.totalHeldCenterAndPeriphery + '</td></tr>' +
+        '<tr><td>دورههای خود مرکز ۸</td><td>' + stats.center8Courses + '</td></tr>' +
+        '<tr><td>تعداد رشتهها</td><td>' + stats.fieldsCount + '</td></tr>' +
+        '<tr><td>کل نفرات (مرکز و حواشی)</td><td>' + stats.peopleAll + '</td></tr>' +
+        '<tr><td>مرد / زن مرکز ۸</td><td>' + stats.male + ' / ' + stats.female + '</td></tr>' +
+        '<tr><td>قبولی مرکز و حواشی</td><td>' + stats.passAll + '</td></tr>' +
+        '<tr><td>قبولی خود مرکز ۸</td><td>' + stats.passCenter + '</td></tr>' +
+        '<tr><td>دورههای در حال برگزاری</td><td>' + stats.activeCourses + '</td></tr>' +
+        '<tr><td>دورههای برگزارنشده</td><td>' + stats.notHeld + '</td></tr>' +
+        '</table>' + imgs +
+        '<div>' + buildDiagramReportHtml(stats) + '</div>' +
+        '</body></html>';
+      var blob = new Blob(['\ufeff', html], { type: 'application/msword' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gozaresh-diagram-markaz8.doc';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('فایل Word (DOC) راستچین دانلود شد — در Word بهصورت DOCX هم قابل ذخیره است');
+    }
+
     function startBossExcelImport(source) {
       requestPassword(function(auth) {
         if (!(auth.type === 'boss' || auth.isAdmin)) {
@@ -4846,7 +5208,7 @@
         <p style="color:var(--muted);margin-bottom:6px">• <strong>دکمه سبز:</strong> «＋ ثبت زندانها و کانون / دوره جدید» — مسیر جدا برای زندانها و کانون (در حال تکمیل فرم تخصصی).</p>
         <p style="color:var(--muted);margin-bottom:6px">• هر دو دکمه در حالت عادی برجسته و هنگام لمس/کلیک فرورفته نمایش داده میشوند.</p>
         <p style="color:var(--muted);margin-bottom:6px">• <strong>لیست:</strong> جستجو بر اساس نام یا کد ملی و فیلتر وضعیت (فعال، رو به اتمام، تمام شده).</p>
-        <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت مربی:</strong> فقط از دکمه آبی داشبورد. <strong>زندان/کانون:</strong> دکمه سبز داشبورد. ناوبری پایین دیگر دکمه ثبت ندارد (رزرو ۱ و ۲ برای آینده).</p>
+        <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت مربی:</strong> فقط از دکمه آبی داشبورد. <strong>زندان/کانون:</strong> دکمه سبز داشبورد. ناوبری: داشبورد، لیست، دیاگرام کل، رزرو ۲، ابزار.</p>
         <p style="color:var(--muted);margin-bottom:10px">• <strong>ابزار:</strong> خروجی اکسل یکپارچه + بله، گزارش HTML با عکس (با انتخاب دوره و نقش)، نوتیفیکیشن، پشتیبان، درباره و راهنما.</p>
 
         <h4 style="color:var(--primary);margin:14px 0 8px">۳. مسئولان مرکز (کارتهای رنگی)</h4>
@@ -4924,7 +5286,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۳.۴ • ورود اکسل به بانک توسط رئیس
+          نسخه ۲.۱۴ • دیاگرام کل
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
