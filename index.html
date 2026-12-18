@@ -354,6 +354,35 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+
+    /* زنجیره مراحل آزمون / گواهی */
+    .exam-pipeline {
+      margin: 14px 0 8px; padding: 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: #0b1220;
+    }
+    .exam-pipeline h4 { font-size: 0.92rem; margin-bottom: 8px; color: #93c5fd; }
+    .exam-pipeline .pipe-hint { font-size: 0.75rem; color: var(--muted); line-height: 1.65; margin-bottom: 10px; }
+    .pipe-step { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 8px; background: #0f172a; }
+    .pipe-step.locked { opacity: 0.72; }
+    .pipe-step-head { display: flex; align-items: center; gap: 10px; }
+    .pipe-tick {
+      width: 34px; height: 34px; border-radius: 8px; border: 2px solid #64748b;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; font-weight: 800; flex-shrink: 0; user-select: none;
+    }
+    .pipe-tick.locked { background: #450a0a; border-color: #ef4444; color: #fca5a5; cursor: not-allowed; }
+    .pipe-tick.available { background: #7f1d1d; border-color: #ef4444; color: #fecaca; cursor: pointer; }
+    .pipe-tick.done { background: #065f46; border-color: #10b981; color: #a7f3d0; cursor: pointer; }
+    .pipe-tick.readonly { cursor: default; }
+    .pipe-title { font-size: 0.86rem; font-weight: 700; color: var(--text); }
+    .pipe-status { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+    .pipe-date-wrap { margin-top: 8px; display: none; }
+    .pipe-date-wrap.show { display: block; }
+    .pipe-date-wrap label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .pipe-date-wrap input {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #020617; color: var(--text); text-align: center; direction: ltr;
+    }
     .install-banner .install-actions .btn {
       flex: 1;
       min-width: 120px;
@@ -623,6 +652,16 @@
         <input type="number" id="f-hours" placeholder="مثلاً ۱۲۰" inputmode="numeric" />
       </div>
 
+      <div class="exam-pipeline" id="examPipelineBox">
+        <h4>مراحل آزمون و گواهی</h4>
+        <p class="pipe-hint">
+          هر مرحله فقط پس از اتمام مرحله قبل و عبور از تاریخ آن فعال میشود.
+          تیک را فقط رئیس مرکز یا مسئول آزمون میتوانند بزنند.
+          ✗ قرمز = قفل یا آمادهفعالسازی | ✓ سبز = انجامشده + تاریخ
+        </p>
+        <div id="examPipelineSteps"></div>
+      </div>
+
       <div class="form-group">
         <label>روزهای کلاس (سبز = کلاس دارد | قرمز = آف)</label>
         <div class="days-row" id="daysRow">
@@ -730,7 +769,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۳ — زنجیره مراحل آزمون و گواهی
+        نسخه ۲.۱۳.۱ — رفع خرابی + زنجیره آزمون کامل
       </p>
       <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
         📲 نصب برنامه روی گوشی
@@ -2641,11 +2680,15 @@
       if (name === 'dashboard') renderDashboard();
       if (name === 'list') renderList();
       if (name === 'add') {
-        bindEndDatePipelineRefresh();
-        if (!(document.getElementById('editId') || {}).value) {
-          if (!window._examPipelineDraft) setExamPipelineDraft(emptyExamPipeline());
-          else renderExamPipelineForm(window._examPipelineDraft, (document.getElementById('f-end')||{}).value||'', {});
-        }
+        try {
+          if (typeof bindEndDatePipelineRefresh === 'function') bindEndDatePipelineRefresh();
+          if (!(document.getElementById('editId') || {}).value) {
+            if (typeof setExamPipelineDraft === 'function') {
+              if (!window._examPipelineDraft) setExamPipelineDraft(emptyExamPipeline());
+              else renderExamPipelineForm(window._examPipelineDraft, (document.getElementById('f-end')||{}).value||'', {});
+            }
+          }
+        } catch (e) { console.warn('pipeline init', e); }
         populateExistingSelect();
         /**
          * اگر فرم «ثبت جدید» است (نه ویرایش) و نقش رئیس/آموزش نیست،
@@ -3088,6 +3131,198 @@
      * - رمز عبور را هم ذخیره میکند (اگر تغییر داده شده باشد)
      * - برای ویرایش، لاگ تغییر ثبت میشود
      */
+
+    // ==================== زنجیره مراحل آزمون / گواهی ====================
+    const EXAM_PIPELINE_STEPS = [
+      { key: 'introToExam', title: 'معرفی به آزمون', dateLabel: 'تاریخ معرفی به آزمون', gateFrom: 'courseEnd' },
+      { key: 'writtenExam', title: 'تاریخ آزمون', dateLabel: 'تاریخ آزمون', gateFrom: 'introToExam' },
+      { key: 'practicalExam', title: 'تاریخ آزمون عملی', dateLabel: 'تاریخ آزمون عملی', gateFrom: 'writtenExam' },
+      { key: 'juryIssue', title: 'تاریخ صدور ژوری', dateLabel: 'تاریخ صدور ژوری', gateFrom: 'practicalExam' },
+      { key: 'systemReg', title: 'تاریخ ثبت در سیستم', dateLabel: 'تاریخ ثبت در سیستم', gateFrom: 'juryIssue' },
+      { key: 'certReady', title: 'اتمام دوره، نشستن گواهینامه و آماده تحویل', dateLabel: 'تاریخ اتمام و آمادهتحویل گواهی', gateFrom: 'systemReg' }
+    ];
+
+    function emptyExamPipeline() {
+      const o = {};
+      EXAM_PIPELINE_STEPS.forEach(function(s) {
+        o[s.key] = { done: false, date: '' };
+      });
+      return o;
+    }
+
+    function normalizeExamPipeline(raw) {
+      const base = emptyExamPipeline();
+      if (!raw || typeof raw !== 'object') return base;
+      EXAM_PIPELINE_STEPS.forEach(function(s) {
+        const x = raw[s.key] || {};
+        base[s.key] = { done: !!x.done, date: String(x.date || '').trim() };
+      });
+      return base;
+    }
+
+    function isJalaliDatePassed(dateStr) {
+      if (!dateStr || !String(dateStr).trim()) return false;
+      try {
+        const n = daysUntil(String(dateStr).trim());
+        return typeof n === 'number' && !isNaN(n) && n < 0;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function getPipelineStepState(stepKey, pipeline, courseEndDate) {
+      const pipe = normalizeExamPipeline(pipeline);
+      const meta = EXAM_PIPELINE_STEPS.find(function(s) { return s.key === stepKey; });
+      if (!meta) return 'locked';
+      const cur = pipe[stepKey] || { done: false, date: '' };
+      if (cur.done) return 'done';
+      var unlocked = false;
+      if (meta.gateFrom === 'courseEnd') {
+        unlocked = isJalaliDatePassed(courseEndDate);
+      } else {
+        var prev = pipe[meta.gateFrom] || { done: false, date: '' };
+        unlocked = !!(prev.done && isJalaliDatePassed(prev.date));
+      }
+      return unlocked ? 'available' : 'locked';
+    }
+
+    function canEditExamPipeline(authOverride) {
+      var auth = authOverride || (isAuthValid() ? currentAuth : null);
+      if (!auth) return false;
+      if (auth.isAdmin) return true;
+      return auth.type === 'boss' || auth.type === 'exam';
+    }
+
+    function renderExamPipelineForm(pipeline, courseEndDate, opts) {
+      opts = opts || {};
+      var pipe = normalizeExamPipeline(pipeline);
+      var box = document.getElementById('examPipelineSteps');
+      if (!box) return;
+      var endDate = courseEndDate || ((document.getElementById('f-end') || {}).value || '');
+      var allowClick = !opts.forceReadonly;
+      box.innerHTML = EXAM_PIPELINE_STEPS.map(function(meta) {
+        var st = getPipelineStepState(meta.key, pipe, endDate);
+        var cur = pipe[meta.key];
+        var tickClass = st;
+        var tickSymbol = st === 'done' ? '✓' : '✗';
+        var statusText = st === 'done' ? 'انجام شده (سبز)' :
+          (st === 'available' ? 'آماده فعالسازی توسط رئیس یا مسئول آزمون' :
+          'غیرفعال — مرحله قبل کامل نشده یا تاریخ آن نگذشته');
+        var dateShow = st === 'done' ? 'show' : '';
+        var clickAttr = (allowClick && (st === 'available' || st === 'done'))
+          ? ('onclick="togglePipelineStep(\'' + meta.key + '\')"')
+          : '';
+        if (!allowClick || st === 'locked') tickClass += ' readonly';
+        return (
+          '<div class="pipe-step ' + (st === 'locked' ? 'locked' : '') + '" data-step="' + meta.key + '">' +
+            '<div class="pipe-step-head">' +
+              '<div class="pipe-tick ' + tickClass + '" ' + clickAttr + '>' + tickSymbol + '</div>' +
+              '<div><div class="pipe-title">' + meta.title + '</div>' +
+              '<div class="pipe-status">' + statusText + '</div></div>' +
+            '</div>' +
+            '<div class="pipe-date-wrap ' + dateShow + '" id="pipe-date-wrap-' + meta.key + '">' +
+              '<label>' + meta.dateLabel + '</label>' +
+              '<input type="text" id="pipe-date-' + meta.key + '" placeholder="۱۴۰۴/۰۱/۰۱" dir="ltr" value="' +
+                escapeHtml(cur.date || '') + '" />' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function collectExamPipelineFromForm() {
+      var pipe = emptyExamPipeline();
+      EXAM_PIPELINE_STEPS.forEach(function(meta) {
+        var tickEl = document.querySelector('.pipe-step[data-step="' + meta.key + '"] .pipe-tick');
+        var input = document.getElementById('pipe-date-' + meta.key);
+        var isDone = !!(tickEl && tickEl.classList.contains('done'));
+        pipe[meta.key] = {
+          done: isDone,
+          date: input ? String(input.value || '').trim() : ''
+        };
+      });
+      return pipe;
+    }
+
+    function togglePipelineStep(stepKey) {
+      var endDate = ((document.getElementById('f-end') || {}).value || '');
+      var currentPipe = window._examPipelineDraft || collectExamPipelineFromForm();
+      var st = getPipelineStepState(stepKey, currentPipe, endDate);
+      if (st === 'locked') {
+        toast('این مرحله هنوز قفل است');
+        return;
+      }
+      requestPassword(function(auth) {
+        if (!canEditExamPipeline(auth)) {
+          showAccessDenied('فقط رئیس مرکز یا مسئول آزمون میتوانند این مرحله را تغییر دهند.');
+          return;
+        }
+        var pipe = normalizeExamPipeline(window._examPipelineDraft || collectExamPipelineFromForm());
+        var cur = pipe[stepKey] || { done: false, date: '' };
+        if (cur.done) {
+          if (!confirm('این مرحله از حالت انجامشده خارج شود؟')) return;
+          cur.done = false;
+        } else {
+          cur.done = true;
+          toast('مرحله فعال شد — تاریخ را در کادر زیر وارد کنید');
+        }
+        pipe[stepKey] = cur;
+        if (!cur.done) {
+          var clear = false;
+          EXAM_PIPELINE_STEPS.forEach(function(meta) {
+            if (meta.key === stepKey) { clear = true; return; }
+            if (clear) pipe[meta.key] = { done: false, date: (pipe[meta.key] && pipe[meta.key].date) || '' };
+          });
+        }
+        window._examPipelineDraft = pipe;
+        renderExamPipelineForm(pipe, endDate, {});
+      }, 'برای تغییر مرحله آزمون/گواهی، رمز رئیس یا مسئول آزمون را وارد کنید');
+    }
+
+    function bindEndDatePipelineRefresh() {
+      var endInp = document.getElementById('f-end');
+      if (!endInp || endInp._pipeBound) return;
+      endInp._pipeBound = true;
+      function refresh() {
+        var pipe = window._examPipelineDraft || collectExamPipelineFromForm();
+        // preserve typed dates
+        EXAM_PIPELINE_STEPS.forEach(function(meta) {
+          var input = document.getElementById('pipe-date-' + meta.key);
+          if (input && pipe[meta.key]) pipe[meta.key].date = input.value.trim();
+        });
+        window._examPipelineDraft = pipe;
+        renderExamPipelineForm(pipe, endInp.value, {});
+      }
+      endInp.addEventListener('input', refresh);
+      endInp.addEventListener('blur', refresh);
+    }
+
+    function setExamPipelineDraft(pipe) {
+      window._examPipelineDraft = normalizeExamPipeline(pipe);
+      var endDate = ((document.getElementById('f-end') || {}).value || '');
+      renderExamPipelineForm(window._examPipelineDraft, endDate, {});
+    }
+
+    function examPipelineSummaryHtml(pipeline, courseEndDate) {
+      try {
+        var pipe = normalizeExamPipeline(pipeline);
+        var rows = EXAM_PIPELINE_STEPS.map(function(meta) {
+          var st = getPipelineStepState(meta.key, pipe, courseEndDate);
+          var cur = pipe[meta.key];
+          var color = st === 'done' ? 'var(--success)' : (st === 'available' ? 'var(--warning)' : 'var(--muted)');
+          var mark = st === 'done' ? '✓' : '✗';
+          return '<div style="margin:4px 0;color:' + color + ';font-size:0.85rem">' +
+            '<strong>' + mark + '</strong> ' + meta.title +
+            (cur.done && cur.date ? ' — ' + escapeHtml(cur.date) : '') +
+            '</div>';
+        }).join('');
+        return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">' +
+          '<h4 style="font-size:0.9rem;margin-bottom:6px;color:#93c5fd">مراحل آزمون و گواهی</h4>' + rows + '</div>';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function saveRecord() {
       const course = document.getElementById('f-course').value.trim();
       const courseCode = (document.getElementById('f-course-code') || {}).value.trim() || '';
@@ -3180,6 +3415,25 @@
           return;
         }
         passwordToSave = pass1;
+      }
+
+      // زنجیره آزمون از فرم (اگر ماژول موجود باشد)
+      var examPipeline = (typeof normalizeExamPipeline === 'function')
+        ? normalizeExamPipeline(window._examPipelineDraft || (typeof collectExamPipelineFromForm === 'function' ? collectExamPipelineFromForm() : {}))
+        : {};
+      if (typeof EXAM_PIPELINE_STEPS !== 'undefined') {
+        for (var pi = 0; pi < EXAM_PIPELINE_STEPS.length; pi++) {
+          var meta = EXAM_PIPELINE_STEPS[pi];
+          var st = examPipeline[meta.key] || {};
+          if (st.done && !st.date) {
+            toast('برای مرحله «' + meta.title + '» تاریخ را وارد کنید یا تیک را بردارید');
+            return;
+          }
+          if (st.done && st.date && typeof parseJalali === 'function' && !parseJalali(st.date)) {
+            toast('فرمت تاریخ مرحله «' + meta.title + '» نامعتبر است');
+            return;
+          }
+        }
       }
 
       const byName = isAuthValid() ? currentAuth.name : 'ثبتکننده اولیه';
@@ -4303,7 +4557,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۳ • مراحل آزمون و گواهی
+          نسخه ۲.۱۳.۱ • رفع باز نشدن جزئیات + مراحل آزمون
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
