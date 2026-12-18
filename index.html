@@ -379,6 +379,18 @@
     .pipe-date-wrap { margin-top: 8px; display: none; }
     .pipe-date-wrap.show { display: block; }
     .pipe-date-wrap label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; }
+    .warn-blink-yellow {
+      color: #fde047;
+      font-weight: 700;
+      animation: warnYellowBlink 1s ease-in-out infinite;
+      text-align: center;
+      line-height: 1.7;
+      font-size: 0.88rem;
+    }
+    @keyframes warnYellowBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
     .pipe-date-wrap input {
       width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
       background: #020617; color: var(--text); text-align: center; direction: ltr;
@@ -759,6 +771,22 @@
     </div>
 
     <div class="card" style="margin-top:12px">
+      <h3 style="margin-bottom:12px">بازخوانی اکسل مربیان (فقط رئیس)</h3>
+      <p class="warn-blink-yellow" style="margin-bottom:12px">
+        🚨 اخطار: بارگذاری اکسل روی بانک برنامه اثر میگذارد و ممکن است اطلاعات را تغییر دهد.
+        فقط رئیس مرکز پس از رمز و تأیید دو مرحلهای.
+      </p>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;line-height:1.75">
+        فایل CSV/اکسل خروجی همین برنامه (یا سازگار با همان ستونها) را انتخاب کنید تا دورهها در آمار و لیست لحاظ شوند.
+        قبل از اعمال، یک پشتیبان محافظتی خودکار گرفته میشود.
+      </p>
+      <input type="file" id="bossExcelImportInputTools" accept=".csv,text/csv,.txt" style="display:none" onchange="handleBossExcelImportFile(event)" />
+      <button type="button" class="btn btn-danger" style="width:100%" onclick="startBossExcelImport('tools')">
+        🚨 دریافت فایل اکسل مربی و بارگذاری در دیتابیس
+      </button>
+    </div>
+
+    <div class="card" style="margin-top:12px">
       <h3 style="margin-bottom:8px">درباره</h3>
       <p style="font-size:0.85rem;color:var(--muted);line-height:1.8">
         مرکز فنی و حرفه ای شماره ۸<br>
@@ -769,7 +797,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۳.۳ — اکسل داخل کادر مربی + دسترسی + ستون مراحل
+        نسخه ۲.۱۳.۴ — ورود اکسل مربیان توسط رئیس
       </p>
       <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
         📲 نصب برنامه روی گوشی
@@ -2279,6 +2307,17 @@
               ['backup', 'دسترسی به منوی پشتیبان'],
               ['register', 'ثبت دوره جدید']
             ])}
+          </div>
+          <div class="form-group" style="margin-top:16px;border-top:2px solid var(--danger);padding-top:14px">
+            <label style="font-weight:700;color:var(--danger)">📥 بازخوانی اکسل مربیان در بانک برنامه (آخرین منو)</label>
+            <p class="warn-blink-yellow" style="margin:10px 0">
+              🚨 اخطار: ورود فایل اکسل میتواند داده موجود را تغییر دهد یا جایگزین کند.
+              قبل از تأیید، از پشتیبان JSON مطمئن شوید. فقط رئیس / Administrator.
+            </p>
+            <input type="file" id="bossExcelImportInput" accept=".csv,text/csv,.txt" style="display:none" onchange="handleBossExcelImportFile(event)" />
+            <button type="button" class="btn btn-danger" style="width:100%" onclick="startBossExcelImport()">
+              🚨 دریافت و بارگذاری فایل اکسل مربی در دیتابیس
+            </button>
           </div>`;
       }
 
@@ -3811,6 +3850,252 @@
      * نقطه ورود دکمه اکسل صفحه ابزار
      * mode داخلی: 'excel'
      */
+
+    /**
+     * شروع ورود اکسل توسط رئیس — انتخاب فایل پس از رمز
+     * source: 'tools' | 'staff' برای input مربوطه
+     */
+    function startBossExcelImport(source) {
+      requestPassword(function(auth) {
+        if (!(auth.type === 'boss' || auth.isAdmin)) {
+          showAccessDenied('بازخوانی اکسل فقط برای رئیس مرکز یا Administrator مجاز است.');
+          return;
+        }
+        var id = (source === 'tools') ? 'bossExcelImportInputTools' : 'bossExcelImportInput';
+        var el = document.getElementById(id) || document.getElementById('bossExcelImportInputTools') || document.getElementById('bossExcelImportInput');
+        if (!el) {
+          toast('فیلد انتخاب فایل یافت نشد');
+          return;
+        }
+        el.value = '';
+        el.click();
+      }, 'برای بازخوانی اکسل در بانک برنامه، رمز رئیس مرکز را وارد کنید');
+    }
+
+    /**
+     * تجزیه ساده CSV با پشتیبانی فیلدهای داخل " "
+     */
+    function parseCsvText(text) {
+      text = String(text || '').replace(/^\uFEFF/, '');
+      var rows = [];
+      var i = 0, field = '', row = [], inQ = false;
+      while (i < text.length) {
+        var ch = text[i];
+        if (inQ) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i += 2; continue; }
+            inQ = false; i++; continue;
+          }
+          field += ch; i++; continue;
+        }
+        if (ch === '"') { inQ = true; i++; continue; }
+        if (ch === ',') { row.push(field); field = ''; i++; continue; }
+        if (ch === '\n' || ch === '\r') {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(field); field = '';
+          if (row.some(function(c) { return String(c).trim() !== ''; })) rows.push(row);
+          row = []; i++; continue;
+        }
+        field += ch; i++;
+      }
+      row.push(field);
+      if (row.some(function(c) { return String(c).trim() !== ''; })) rows.push(row);
+      return rows;
+    }
+
+    function mapCsvHeaderIndex(headers) {
+      var map = {};
+      headers.forEach(function(h, idx) {
+        map[String(h).trim()] = idx;
+      });
+      return map;
+    }
+
+    function csvCell(row, map, name) {
+      if (map[name] === undefined) return '';
+      var v = row[map[name]];
+      return v == null ? '' : String(v).trim();
+    }
+
+    /**
+     * ساخت/بهروزرسانی رکورد از یک ردیف CSV خروجی برنامه
+     */
+    function recordFromCsvRow(row, map, oldList) {
+      var nationalId = normalizeNationalId(csvCell(row, map, 'کد ملی'));
+      var course = csvCell(row, map, 'نام دوره');
+      var startDate = toEnglishDigits(csvCell(row, map, 'شروع دوره'));
+      var endDate = toEnglishDigits(csvCell(row, map, 'پایان دوره'));
+      if (!nationalId || !course || !startDate) return null;
+
+      var courseCode = csvCell(row, map, 'کد دوره');
+      var name = csvCell(row, map, 'نام');
+      var family = csvCell(row, map, 'فامیل');
+      var phone = toEnglishDigits(csvCell(row, map, 'شماره تماس'));
+      var traineeCount = csvCell(row, map, 'تعداد کارآموز');
+      var passCount = csvCell(row, map, 'تعداد قبولی');
+      var hours = csvCell(row, map, 'ساعات');
+      var notes = csvCell(row, map, 'یادداشت');
+      var bale = csvCell(row, map, 'لینک بله');
+
+      var pipe = emptyExamPipeline();
+      if (typeof EXAM_PIPELINE_STEPS !== 'undefined') {
+        EXAM_PIPELINE_STEPS.forEach(function(s) {
+          var status = csvCell(row, map, s.title + ' (وضعیت)');
+          var date = toEnglishDigits(csvCell(row, map, s.dateLabel));
+          var done = status.indexOf('انجام شده') >= 0 || status === '✓' || status.toLowerCase() === 'done';
+          pipe[s.key] = { done: done, date: date || '' };
+        });
+      }
+
+      // تطبیق رکورد موجود
+      var existing = (oldList || []).find(function(r) {
+        return normalizeNationalId(r.nationalId) === nationalId &&
+          String(r.course || '') === course &&
+          toEnglishDigits(String(r.startDate || '')) === startDate;
+      });
+
+      if (existing) {
+        return {
+          mode: 'update',
+          record: Object.assign({}, existing, {
+            course: course,
+            courseCode: courseCode || existing.courseCode || '',
+            name: name || existing.name || '',
+            family: family || existing.family || '',
+            nationalId: nationalId,
+            phone: phone || existing.phone || '',
+            startDate: startDate,
+            endDate: endDate || existing.endDate || '',
+            traineeCount: traineeCount !== '' ? traineeCount : existing.traineeCount,
+            passCount: passCount !== '' ? passCount : existing.passCount,
+            hours: hours !== '' ? hours : existing.hours,
+            notes: notes !== '' ? notes : existing.notes,
+            bale: bale || existing.bale || '',
+            examPipeline: pipe,
+            updatedAt: new Date().toISOString()
+          })
+        };
+      }
+
+      return {
+        mode: 'create',
+        record: {
+          id: (typeof generateId === 'function') ? generateId() : ('id_' + Date.now() + '_' + Math.random().toString(16).slice(2)),
+          course: course,
+          courseCode: courseCode,
+          name: name,
+          family: family,
+          nationalId: nationalId,
+          phone: phone,
+          startDate: startDate,
+          endDate: endDate,
+          traineeCount: traineeCount,
+          passCount: passCount,
+          hours: hours,
+          notes: notes,
+          bale: bale,
+          days: { sat: true, sun: true, mon: true, tue: true, wed: true },
+          examPipeline: pipe,
+          password: getDefaultPassword(phone),
+          changeLog: [{
+            at: new Date().toISOString(),
+            by: 'رئیس — ورود اکسل',
+            action: 'ورود از اکسل',
+            details: 'بارگذاری از فایل CSV مربی'
+          }],
+          createdAt: new Date().toISOString()
+        }
+      };
+    }
+
+    function handleBossExcelImportFile(event) {
+      var file = event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function() {
+        try {
+          var text = String(reader.result || '');
+          var table = parseCsvText(text);
+          if (!table.length || table.length < 2) {
+            toast('فایل خالی یا بدون ردیف داده است');
+            return;
+          }
+          var headers = table[0].map(function(h) { return String(h).trim(); });
+          var map = mapCsvHeaderIndex(headers);
+          if (map['کد ملی'] === undefined || map['نام دوره'] === undefined || map['شروع دوره'] === undefined) {
+            toast('ستونهای ضروری (کد ملی، نام دوره، شروع دوره) در فایل نیست — از خروجی همین برنامه استفاده کنید');
+            return;
+          }
+          var oldList = getRecords();
+          var parsed = [];
+          var createN = 0, updateN = 0, skipN = 0;
+          for (var r = 1; r < table.length; r++) {
+            var item = recordFromCsvRow(table[r], map, oldList);
+            if (!item) { skipN++; continue; }
+            if (item.mode === 'create') createN++; else updateN++;
+            parsed.push(item);
+          }
+          if (!parsed.length) {
+            toast('هیچ ردیف معتبری برای ورود پیدا نشد');
+            return;
+          }
+          var preview = 'پیشنمایش ورود اکسل:\n' +
+            'ردیف معتبر: ' + parsed.length + '\n' +
+            'جدید: ' + createN + ' | بهروزرسانی: ' + updateN + ' | رد شده: ' + skipN + '\n' +
+            'رکورد فعلی برنامه: ' + oldList.length + '\n\n' +
+            'ادامه میدهید؟';
+          if (!confirm(preview)) return;
+          if (!confirm('تأیید نهایی 🚨: داده مطابق فایل در بانک اعمال میشود. قبل از آن پشتیبان محافظتی گرفته میشود.')) return;
+
+          try { runAutoBackup(); } catch (e) {}
+          try {
+            var payload = buildFullBackupPayload();
+            if (typeof archiveBackupToLibrary === 'function') {
+              archiveBackupToLibrary(payload, 'before-excel-import');
+            }
+          } catch (e2) {}
+
+          var records = getRecords().slice();
+          var byKey = {};
+          records.forEach(function(rec, idx) {
+            var k = normalizeNationalId(rec.nationalId) + '|' + String(rec.course || '') + '|' + toEnglishDigits(String(rec.startDate || ''));
+            byKey[k] = idx;
+          });
+          parsed.forEach(function(item) {
+            var rec = item.record;
+            var k = normalizeNationalId(rec.nationalId) + '|' + String(rec.course || '') + '|' + toEnglishDigits(String(rec.startDate || ''));
+            if (byKey[k] !== undefined) {
+              var prev = records[byKey[k]];
+              if (!rec.changeLog) rec.changeLog = (prev.changeLog || []).slice();
+              rec.changeLog.unshift({
+                at: new Date().toISOString(),
+                by: 'رئیس — ورود اکسل',
+                action: 'بهروزرسانی از اکسل',
+                details: 'دوره: ' + (rec.course || '')
+              });
+              if (rec.changeLog.length > 50) rec.changeLog = rec.changeLog.slice(0, 50);
+              // حفظ عکس و رمز قبلی اگر در CSV نبود
+              if (!rec.photo && prev.photo) rec.photo = prev.photo;
+              if (prev.password && !item._hadPassword) rec.password = prev.password;
+              records[byKey[k]] = rec;
+            } else {
+              byKey[k] = records.length;
+              records.push(rec);
+            }
+          });
+          saveRecords(records);
+          try { renderDashboard(); renderList(); renderStaff(); } catch (e3) {}
+          try { runAutoBackup(); updateAutoBackupStatusUI(); updateManualBackupHintUI(); } catch (e4) {}
+          toast('ورود اکسل انجام شد ✓ جدید:' + createN + ' | بهروزرسانی:' + updateN);
+        } catch (err) {
+          console.error(err);
+          toast('خطا در خواندن/اعمال اکسل: ' + (err && err.message ? err.message : 'نامشخص'));
+        }
+      };
+      reader.onerror = function() { toast('خواندن فایل ناموفق بود'); };
+      reader.readAsText(file, 'UTF-8');
+    }
+
     function handleUnifiedExcelExport() {
       requestPassword(function(auth) {
         if (!canExportExcelAny(auth)) {
@@ -4639,7 +4924,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۳.۳ • اکسل و دسترسی نقشها
+          نسخه ۲.۱۳.۴ • ورود اکسل به بانک توسط رئیس
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
