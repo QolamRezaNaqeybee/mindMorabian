@@ -539,6 +539,73 @@
       overflow: auto;
     }
 
+  
+    .diagram-bar-scroll {
+      width: 100%;
+      overflow-x: auto;
+      background: #0b1220;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      padding: 8px;
+    }
+    .notepad-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 8px;
+      background: #0f172a;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .np-btn {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      min-height: 34px;
+    }
+    .np-btn:active { transform: scale(0.97); }
+    .notepad-editor {
+      min-height: 220px;
+      outline: none;
+    }
+    .notepad-editor:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(59,130,246,0.25);
+    }
+    input[name="f-gender"]:checked + span {
+      text-decoration: underline;
+    }
+  
+    .chat-box {
+      max-height: 42vh;
+      overflow: auto;
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .chat-msg {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .chat-msg .meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .chat-msg .body {
+      font-size: 0.88rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
@@ -671,6 +738,34 @@
         <div class="form-group">
           <label>کد دوره</label>
           <input type="text" id="f-course-code" placeholder="کد دوره" />
+        </div>
+      </div>
+
+      <div class="form-group" id="genderSelectBox">
+        <label>نوع دوره (مردانه / زنانه) *</label>
+        <div style="display:flex;gap:10px;margin-top:6px">
+          <label class="gender-chip" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--border);background:#0f172a;cursor:pointer">
+            <input type="radio" name="f-gender" id="f-gender-male" value="مردانه" style="width:18px;height:18px" />
+            <span style="color:#38bdf8;font-weight:700">مردانه</span>
+          </label>
+          <label class="gender-chip" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--border);background:#0f172a;cursor:pointer">
+            <input type="radio" name="f-gender" id="f-gender-female" value="زنانه" style="width:18px;height:18px" />
+            <span style="color:#f472b6;font-weight:700">زنانه</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group" id="scopeSelectBox">
+        <label>محل برگزاری</label>
+        <div style="display:flex;gap:10px;margin-top:6px">
+          <label class="gender-chip" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--border);background:#0f172a;cursor:pointer">
+            <input type="radio" name="f-scope" id="f-scope-center" value="center8" checked style="width:18px;height:18px" />
+            <span style="color:#a5b4fc;font-weight:700">مرکز ۸</span>
+          </label>
+          <label class="gender-chip" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--border);background:#0f172a;cursor:pointer">
+            <input type="radio" name="f-scope" id="f-scope-periphery" value="periphery" style="width:18px;height:18px" />
+            <span style="color:#fbbf24;font-weight:700">حواشی استان</span>
+          </label>
         </div>
       </div>
 
@@ -856,7 +951,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۴ — دیاگرام کل و گزارش مدیریتی
+        نسخه ۲.۱۶ — آمار تکمیلی + راهنمای هوشمند + تابلوی پیام
       </p>
       <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
         📲 نصب برنامه روی گوشی
@@ -882,26 +977,30 @@
       <div id="diagramKpiGrid" class="diagram-kpi-grid"></div>
     </div>
     <div class="card" style="margin-top:12px">
-      <h3 style="margin-bottom:10px">نمودارهای دایرهای</h3>
-      <div class="diagram-charts-wrap">
-        <div class="diagram-chart-box">
-          <canvas id="pieCourses" width="280" height="280"></canvas>
-          <div class="diagram-chart-title">ترکیب وضعیت دورهها</div>
-        </div>
-        <div class="diagram-chart-box">
-          <canvas id="piePeople" width="280" height="280"></canvas>
-          <div class="diagram-chart-title">کارآموز و قبولی</div>
-        </div>
-        <div class="diagram-chart-box">
-          <canvas id="pieScope" width="280" height="280"></canvas>
-          <div class="diagram-chart-title">مرکز ۸ و حواشی (در صورت تفکیک)</div>
-        </div>
+      <h3 style="margin-bottom:10px">نمودار میلهای عمودی آمار</h3>
+      <div class="diagram-bar-scroll">
+        <canvas id="barDiagramMain" width="360" height="520"></canvas>
       </div>
-      <div id="diagramLegend" style="margin-top:12px;font-size:0.82rem;color:var(--muted);line-height:1.8"></div>
+      <div id="diagramLegend" style="margin-top:10px;font-size:0.8rem;color:var(--muted);line-height:1.75"></div>
     </div>
     <div class="card" style="margin-top:12px">
-      <h3 style="margin-bottom:10px">گزارش مبسوط مدیریتی</h3>
-      <div id="diagramReportText" class="diagram-report" dir="rtl"></div>
+      <h3 style="margin-bottom:10px">گزارش مدیریتی (دفترچه یادداشت)</h3>
+      <div class="notepad-toolbar" id="notepadToolbar">
+        <button type="button" class="np-btn" onclick="notepadCmd('bold')" title="پررنگ"><b>B</b></button>
+        <button type="button" class="np-btn" onclick="notepadCmd('italic')" title="ایتالیک"><i>I</i></button>
+        <button type="button" class="np-btn" onclick="notepadCmd('underline')" title="زیرخط"><u>U</u></button>
+        <button type="button" class="np-btn" onclick="notepadCmd('justifyRight')" title="راستچین">راست</button>
+        <button type="button" class="np-btn" onclick="notepadCmd('justifyCenter')" title="وسط">وسط</button>
+        <button type="button" class="np-btn" onclick="notepadCmd('justifyLeft')" title="چپچین">چپ</button>
+        <button type="button" class="np-btn" onclick="notepadCmd('justifyFull')" title="تراز دوطرفه">تراز</button>
+        <label class="np-btn" title="رنگ متن" style="padding:0 6px">
+          رنگ
+          <input type="color" id="npColor" value="#f1f5f9" onchange="notepadColor(this.value)" style="width:28px;height:22px;border:0;background:transparent;vertical-align:middle" />
+        </label>
+        <button type="button" class="np-btn" onclick="notepadCmd('removeFormat')" title="حذف قالب">پاکقالب</button>
+        <button type="button" class="np-btn" onclick="resetDiagramReportText()" title="بازگشت به متن پیشفرض">بازنشانی متن</button>
+      </div>
+      <div id="diagramReportText" class="diagram-report notepad-editor" dir="rtl" contenteditable="true" spellcheck="true"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
         <button type="button" class="btn btn-primary" style="flex:1;min-width:140px" onclick="exportDiagramPdf()">⬇ خروجی PDF گزارش + نمودار</button>
         <button type="button" class="btn btn-success" style="flex:1;min-width:140px" onclick="exportDiagramDocx()">⬇ خروجی DOCX گزارش + نمودار</button>
@@ -910,10 +1009,28 @@
   </div>
   <div class="page" id="page-reserve2">
     <div class="card">
-      <h3 style="margin-bottom:12px">رزرو ۲</h3>
-      <p style="font-size:0.9rem;color:var(--muted);line-height:1.8">
-        این صفحه برای منوی دوم رزرو شده است. پس از تعیین نیازمندی، امکانات آن اضافه خواهد شد.
+      <h3 style="margin-bottom:8px">🤖 راهنمای هوشمند (سبک — بدون هزینه API)</h3>
+      <p style="font-size:0.8rem;color:var(--muted);line-height:1.7;margin-bottom:10px">
+        سوال خود را بنویسید؛ پاسخ از روی راهنمای داخلی برنامه پیشنهاد میشود (بدون اتصال به سرویس پولی).
       </p>
+      <div class="form-row" style="gap:8px;align-items:stretch">
+        <input type="text" id="smartHelpInput" placeholder="مثال: پشتیبان چگونه گرفته میشود؟" style="flex:1" />
+        <button type="button" class="btn btn-primary btn-sm" style="width:auto;padding:0 14px" onclick="runSmartHelp()">بپرس</button>
+      </div>
+      <div id="smartHelpOut" class="diagram-report" style="margin-top:12px;max-height:40vh;min-height:80px"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3 style="margin-bottom:8px">💬 تابلوی پیام مرکز</h3>
+      <p style="font-size:0.78rem;color:var(--muted);line-height:1.7;margin-bottom:10px">
+        پیام بین رئیس، معاون، مسئولان آزمون/آموزش و مربیان. پیامها در همین دستگاه ذخیره میشوند و در <strong>پشتیبان JSON</strong> هم میآیند تا روی دستگاه دیگر با بازیابی منتقل شوند.
+        چت لحظهای چندگوشی بدون سرور اینترنتی مشترک ممکن نیست؛ این تابلو برای هماهنگی سازمانی با همان مدل امنیتی برنامه است.
+      </p>
+      <div id="chatMessages" class="chat-box"></div>
+      <textarea id="chatInput" rows="3" placeholder="متن پیام..." style="width:100%;margin-top:10px;padding:12px;border-radius:10px;border:1px solid var(--border);background:#0f172a;color:var(--text)"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" style="flex:1" onclick="sendCenterChat()">ارسال با رمز نقش</button>
+        <button type="button" class="btn btn-secondary" style="flex:1" onclick="renderCenterChat()">بروزرسانی</button>
+      </div>
     </div>
   </div>
 
@@ -924,7 +1041,7 @@
   -->
   <div class="bottom-nav">
     <button class="nav-btn active" data-page="dashboard" onclick="showPage('dashboard')">
-      <span class="ico">📊</span> داشبورد
+      <span class="ico">🧠</span> داشبورد
     </button>
     <button class="nav-btn" data-page="list" onclick="showPage('list')">
       <span class="ico">📋</span> لیست
@@ -933,7 +1050,7 @@
       <span class="ico">📊</span> دیاگرام کل
     </button>
     <button class="nav-btn" data-page="reserve2" onclick="showPage('reserve2')">
-      <span class="ico">②</span> رزرو ۲
+      <span class="ico">💬</span> پیامیار
     </button>
     <button class="nav-btn" data-page="tools" onclick="showPage('tools')">
       <span class="ico">⚙️</span> ابزار
@@ -1670,12 +1787,13 @@
      */
     function buildFullBackupPayload() {
       return {
-        version: 3,
+        version: 4,
         exportedAt: new Date().toISOString(),
         records: getRecords(),
         staff: getStaff(),
         authSettings: getAuthSettings(),
-        permissions: getPermissions()
+        permissions: getPermissions(),
+        centerChat: getCenterChatMessages()
       };
     }
 
@@ -2812,6 +2930,7 @@
       if (name === 'dashboard') renderDashboard();
       if (name === 'list') renderList();
       if (name === 'reserve1') { try { renderDiagramPage(); } catch (e) { console.warn(e); } }
+      if (name === 'reserve2') { try { renderCenterChat(); } catch (e) {} }
       if (name === 'add') {
         try {
           if (typeof bindEndDatePipelineRefresh === 'function') bindEndDatePipelineRefresh();
@@ -3042,6 +3161,8 @@
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
+      try { setSelectedCourseGender(''); } catch (e) {}
+      try { setSelectedCourseScope('center8'); } catch (e) {}
       // پاک کردن فیلدهای رمز
       const p1 = document.getElementById('f-password');
       const p2 = document.getElementById('f-password2');
@@ -3103,6 +3224,8 @@
         document.getElementById('f-course').value = course.course || '';
         const cc = document.getElementById('f-course-code');
         if (cc) cc.value = course.courseCode || '';
+        try { setSelectedCourseGender(course.gender || ''); } catch (e) {}
+        try { setSelectedCourseScope(course.scope || 'center8'); } catch (e) {}
         document.getElementById('f-name').value = course.name || '';
         document.getElementById('f-family').value = course.family || '';
         document.getElementById('f-national').value = course.nationalId || '';
@@ -3512,6 +3635,8 @@
     function saveRecord() {
       const course = document.getElementById('f-course').value.trim();
       const courseCode = (document.getElementById('f-course-code') || {}).value.trim() || '';
+      const gender = getSelectedCourseGender();
+      const scope = getSelectedCourseScope();
       const name = document.getElementById('f-name').value.trim();
       const family = document.getElementById('f-family').value.trim();
       const nationalId = document.getElementById('f-national').value.trim();
@@ -3527,6 +3652,10 @@
 
       if (!course || !name || !family || !nationalId || !startDate || !endDate) {
         toast('فیلدهای ستارهدار را پر کنید');
+        return;
+      }
+      if (!gender) {
+        toast('نوع دوره (مردانه / زنانه) را انتخاب کنید');
         return;
       }
       if (!parseJalali(startDate) || !parseJalali(endDate)) {
@@ -3630,7 +3759,7 @@
           const old = records[idx];
           records[idx] = {
             ...old,
-            course, courseCode, name, family, nationalId, phone, startDate, endDate,
+            course, courseCode, gender, scope, name, family, nationalId, phone, startDate, endDate,
             traineeCount, passCount, hours, notes, bale, days,
             examPipeline: examPipeline,
             photo: currentPhotoData,
@@ -3661,7 +3790,7 @@
         const newId = generateId();
         records.push({
           id: newId,
-          course, courseCode, name, family, nationalId, phone, startDate, endDate,
+          course, courseCode, gender, scope, name, family, nationalId, phone, startDate, endDate,
           traineeCount, passCount, hours, notes, bale, days,
           examPipeline,
           photo: currentPhotoData,
@@ -3728,6 +3857,8 @@
         ${photoPart}
         <div class="item-meta" style="font-size:0.95rem;line-height:1.9">
           <div>📚 <strong>نام دوره:</strong> ${escapeHtml(r.course)}</div>
+          <div>🚻 <strong>نوع دوره:</strong> ${escapeHtml(r.gender || '—')}</div>
+          <div>📍 <strong>محل:</strong> ${escapeHtml((r.scope==='periphery'||r.scope==='havaashi')?'حواشی استان':'مرکز ۸')}</div>
           <div>🏷️ <strong>کد دوره:</strong> ${escapeHtml(r.courseCode) || '—'}</div>
           <div>🆔 <strong>کد ملی:</strong> ${r.nationalId}</div>
           <div>📞 <strong>تماس:</strong> ${r.phone || '—'}</div>
@@ -3801,6 +3932,8 @@
         document.getElementById('f-course').value = r.course || '';
         const cc = document.getElementById('f-course-code');
         if (cc) cc.value = r.courseCode || '';
+        try { setSelectedCourseGender(r.gender || ''); } catch (e) {}
+        try { setSelectedCourseScope(r.scope || 'center8'); } catch (e) {}
         document.getElementById('f-name').value = r.name || '';
         document.getElementById('f-family').value = r.family || '';
         document.getElementById('f-national').value = r.nationalId || '';
@@ -3877,7 +4010,7 @@
           )
         : [];
       const headers = [
-        'نام دوره','کد دوره','نام','فامیل','کد ملی','شماره تماس',
+        'نام دوره','کد دوره','نوع دوره','محل برگزاری','نام','فامیل','کد ملی','شماره تماس',
         'شروع دوره','تعداد کارآموز','پایان دوره','تعداد قبولی','روز مانده','ساعات',
         'روزهای کلاس','وضعیت','یادداشت','لینک بله'
       ].concat(pipeHeaders);
@@ -3887,7 +4020,7 @@
         const left = daysUntil(r.endDate);
         const pipe = (typeof normalizeExamPipeline === 'function') ? normalizeExamPipeline(r.examPipeline) : {};
         const base = [
-          r.course, r.courseCode || '', r.name, r.family, r.nationalId, r.phone || '',
+          r.course, r.courseCode || '', r.gender || '', (r.scope==='periphery'?'حواشی استان':'مرکز ۸'), r.name, r.family, r.nationalId, r.phone || '',
           r.startDate, r.traineeCount || '', r.endDate, r.passCount || '',
           left !== null ? left : '',
           r.hours || '', formatDays(r.days), stLabel, r.notes || '', r.bale || ''
@@ -3954,6 +4087,120 @@
      * - در حال برگزاری: active/soon
      * - برگزار نشده: شروع در آینده
      */
+    function getSelectedCourseGender() {
+      var m = document.getElementById('f-gender-male');
+      var f = document.getElementById('f-gender-female');
+      if (m && m.checked) return 'مردانه';
+      if (f && f.checked) return 'زنانه';
+      return '';
+    }
+
+    function setSelectedCourseGender(val) {
+      var m = document.getElementById('f-gender-male');
+      var f = document.getElementById('f-gender-female');
+      if (m) m.checked = false;
+      if (f) f.checked = false;
+      val = String(val || '').trim();
+      if ((val === 'مردانه' || val === 'مرد' || val === 'male') && m) m.checked = true;
+      if ((val === 'زنانه' || val === 'زن' || val === 'female') && f) f.checked = true;
+    }
+
+    function getSelectedCourseScope() {
+      var c = document.getElementById('f-scope-center');
+      var p = document.getElementById('f-scope-periphery');
+      if (p && p.checked) return 'periphery';
+      return 'center8';
+    }
+    function setSelectedCourseScope(val) {
+      var c = document.getElementById('f-scope-center');
+      var p = document.getElementById('f-scope-periphery');
+      if (c) c.checked = false;
+      if (p) p.checked = false;
+      val = String(val || 'center8').toLowerCase();
+      if ((val === 'periphery' || val === 'havaashi' || val === 'حاشیه') && p) p.checked = true;
+      else if (c) c.checked = true;
+    }
+
+    function notepadCmd(cmd) {
+      try { document.execCommand(cmd, false, null); } catch (e) {}
+      var ed = document.getElementById('diagramReportText');
+      if (ed) ed.focus();
+    }
+    function notepadColor(color) {
+      try { document.execCommand('foreColor', false, color); } catch (e) {}
+      var ed = document.getElementById('diagramReportText');
+      if (ed) ed.focus();
+    }
+    function resetDiagramReportText() {
+      var stats = window._diagramStats || computeDiagramStats();
+      var rep = document.getElementById('diagramReportText');
+      if (rep) rep.innerHTML = buildDiagramReportHtml(stats);
+      toast('متن گزارش به پیشفرض برگشت');
+    }
+
+    /**
+     * نمودار میلهای عمودی — عناوین از بالا به پایین، هر میله رنگ جدا
+     */
+    function drawVerticalBarChart(canvasId, items) {
+      var canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      var ctx = canvas.getContext('2d');
+      var dpr = window.devicePixelRatio || 1;
+      var cssW = canvas.clientWidth || 360;
+      var cssH = Math.max(420, items.length * 52 + 40);
+      canvas.width = Math.floor(cssW * dpr);
+      canvas.height = Math.floor(cssH * dpr);
+      canvas.style.width = cssW + 'px';
+      canvas.style.height = cssH + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      ctx.fillStyle = '#0b1220';
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      var maxV = 1;
+      items.forEach(function(it) {
+        var v = Number(it.value);
+        if (!isNaN(v) && v > maxV) maxV = v;
+      });
+      var leftPad = 8, rightPad = 12, topPad = 12;
+      var rowH = (cssH - topPad - 8) / items.length;
+      var barMaxW = cssW - leftPad - rightPad - 4;
+
+      items.forEach(function(it, idx) {
+        var y = topPad + idx * rowH;
+        var v = Number(it.value);
+        if (isNaN(v)) v = 0;
+        var w = Math.max(4, (v / maxV) * barMaxW * 0.92);
+        // label
+        ctx.fillStyle = it.color || '#93c5fd';
+        ctx.font = 'bold 11px Tahoma';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText(it.label, cssW - rightPad, y);
+        // bar
+        var barY = y + 16;
+        var barH = Math.min(18, rowH - 22);
+        ctx.fillStyle = it.color || '#3b82f6';
+        // rounded bar
+        var x = leftPad;
+        var r = 6;
+        ctx.beginPath();
+        ctx.moveTo(x + r, barY);
+        ctx.arcTo(x + w, barY, x + w, barY + barH, r);
+        ctx.arcTo(x + w, barY + barH, x, barY + barH, r);
+        ctx.arcTo(x, barY + barH, x, barY, r);
+        ctx.arcTo(x, barY, x + w, barY, r);
+        ctx.closePath();
+        ctx.fill();
+        // value
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 12px Tahoma';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(it.value), x + 8, barY + barH / 2);
+      });
+    }
+
     function computeDiagramStats() {
       var records = getRecords();
       var nowCoursesHeld = 0, center8Courses = 0, peripheryCourses = 0;
@@ -3962,6 +4209,7 @@
       var passAll = 0, passCenter = 0, passPeriphery = 0;
       var activeCourses = 0, notHeld = 0;
       var male = 0, female = 0, genderUnknown = 0;
+      var byMonthMap = {};
 
       records.forEach(function(r) {
         var scope = String(r.scope || r.locationScope || 'center8').toLowerCase();
@@ -3994,10 +4242,27 @@
         passAll += passes;
 
         var g = String(r.gender || r.sex || '').trim();
-        if (g === 'مرد' || g === 'male' || g === 'M') male += trainees || 1;
-        else if (g === 'زن' || g === 'female' || g === 'F') female += trainees || 1;
-        else genderUnknown += trainees || 0;
+        if (g === 'مردانه' || g === 'مرد' || g === 'male' || g === 'M') male += (trainees > 0 ? trainees : 1);
+        else if (g === 'زنانه' || g === 'زن' || g === 'female' || g === 'F') female += (trainees > 0 ? trainees : 1);
+        else genderUnknown += (trainees > 0 ? trainees : 0);
+
+        var ym = '';
+        try {
+          var ds = toEnglishDigits(String(r.startDate || ''));
+          var mm = ds.match(/(13|14)\d{2}[\/\-](\d{1,2})/);
+          if (mm) ym = mm[1] + mm[0].slice(2, 4) + '/' + (mm[2].length === 1 ? '0' + mm[2] : mm[2]);
+          // better: year/month from parts
+          var parts = ds.trim().split(/[\/\-\.]/);
+          if (parts.length >= 2) ym = parts[0] + '/' + (parts[1].length === 1 ? '0' + parts[1] : parts[1]);
+        } catch (e) {}
+        if (ym) byMonthMap[ym] = (byMonthMap[ym] || 0) + 1;
       });
+
+      var byMonth = Object.keys(byMonthMap).sort().map(function(k) {
+        return { key: k, count: byMonthMap[k] };
+      });
+      // حداکثر ۱۲ ماه اخیر در نمودار
+      if (byMonth.length > 12) byMonth = byMonth.slice(-12);
 
       return {
         totalHeldCenterAndPeriphery: nowCoursesHeld,
@@ -4015,7 +4280,9 @@
         male: male,
         female: female,
         genderUnknown: genderUnknown,
-        totalRecords: records.length
+        totalRecords: records.length,
+        byMonth: byMonth,
+        passRate: peopleAll > 0 ? Math.round((passAll / peopleAll) * 1000) / 10 : 0
       };
     }
 
@@ -4109,31 +4376,46 @@
         }).join('');
       }
 
-      drawPieChart('pieCourses', [
-        { value: stats.totalHeldCenterAndPeriphery, color: '#38bdf8', label: 'برگزارشده' },
-        { value: stats.activeCourses, color: '#2dd4bf', label: 'در حال برگزاری' },
-        { value: stats.notHeld, color: '#64748b', label: 'برگزارنشده' }
-      ]);
-      drawPieChart('piePeople', [
-        { value: stats.passAll, color: '#fb7185', label: 'قبولی' },
-        { value: Math.max(0, stats.peopleAll - stats.passAll), color: '#334155', label: 'سایر/در جریان' }
-      ]);
-      drawPieChart('pieScope', [
-        { value: stats.center8Courses, color: '#818cf8', label: 'مرکز ۸' },
-        { value: Math.max(stats.peripheryCourses, 0), color: '#fbbf24', label: 'حواشی' }
-      ]);
+      var passRate = stats.peopleAll > 0 ? Math.round((stats.passAll / stats.peopleAll) * 1000) / 10 : 0;
+      var barItems = [
+        { label: '۱) دورههای برگزارشده (مرکز و حواشی)', value: stats.totalHeldCenterAndPeriphery, color: '#38bdf8' },
+        { label: '۲) دورههای خود مرکز ۸', value: stats.center8Courses, color: '#818cf8' },
+        { label: '۲b) دورههای حواشی استان', value: stats.peripheryCourses, color: '#fbbf24' },
+        { label: '۳) تعداد رشتهها', value: stats.fieldsCount, color: '#c084fc' },
+        { label: '۴) کل نفرات (مرکز و حواشی)', value: stats.peopleAll, color: '#34d399' },
+        { label: '۵a) نفرات دورههای مردانه', value: stats.male, color: '#38bdf8' },
+        { label: '۵b) نفرات دورههای زنانه', value: stats.female, color: '#f472b6' },
+        { label: '۶) قبولی مرکز و حواشی', value: stats.passAll, color: '#fb7185' },
+        { label: '۷) قبولی خود مرکز ۸', value: stats.passCenter, color: '#f472b6' },
+        { label: '۷b) نرخ قبولی ٪ (قبولی÷کارآموز)', value: passRate, color: '#eab308' },
+        { label: '۸) در حال برگزاری', value: stats.activeCourses, color: '#2dd4bf' },
+        { label: '۹) برگزارنشده', value: stats.notHeld, color: '#94a3b8' }
+      ];
+      // ماههای شمسی شروع دوره (مقایسه ماهانه)
+      if (stats.byMonth && stats.byMonth.length) {
+        stats.byMonth.forEach(function(m) {
+          barItems.push({ label: 'ماه ' + m.key + ' (تعداد دوره)', value: m.count, color: '#67e8f9' });
+        });
+      }
+      drawVerticalBarChart('barDiagramMain', barItems);
 
       var leg = document.getElementById('diagramLegend');
       if (leg) {
-        leg.innerHTML = 'راهنما: آبیفیروزهای = برگزارشده | سبزآبی = در حال برگزاری | خاکستری = برگزارنشده | صورتی = قبولی | بنفش = مرکز ۸ | طلایی = حاشیه. ' +
-          'رشتههای متمایز: <strong style="color:#c084fc">' + stats.fieldsCount + '</strong>';
+        leg.innerHTML = 'میلهها از بالا به پایین همان ۹ شاخص اصلیاند. رنگ آبی = مردانه، صورتی = زنانه. رشتههای متمایز: <strong style="color:#c084fc">' + stats.fieldsCount + '</strong>';
       }
       var rep = document.getElementById('diagramReportText');
-      if (rep) rep.innerHTML = buildDiagramReportHtml(stats);
+      // فقط اگر خالی است یا هنوز پیشفرض است، پر کن — ویرایش کاربر حفظ شود
+      if (rep && (!rep.innerHTML || !rep.dataset.userEdited)) {
+        rep.innerHTML = buildDiagramReportHtml(stats);
+      }
+      if (rep && !rep._npBound) {
+        rep._npBound = true;
+        rep.addEventListener('input', function() { rep.dataset.userEdited = '1'; });
+      }
     }
 
     function getDiagramChartDataUrls() {
-      var ids = ['pieCourses', 'piePeople', 'pieScope'];
+      var ids = ['barDiagramMain'];
       var out = [];
       ids.forEach(function(id) {
         var c = document.getElementById(id);
@@ -4172,7 +4454,7 @@
         '<div class="kpi">در حال برگزاری: ' + stats.activeCourses + '</div>' +
         '<div class="kpi">برگزارنشده: ' + stats.notHeld + '</div>' +
         '</div>' + imgs +
-        '<div style="margin-top:16px">' + buildDiagramReportHtml(stats) + '</div>' +
+        '<div style="margin-top:16px">' + ((document.getElementById('diagramReportText')||{}).innerHTML || buildDiagramReportHtml(stats)) + '</div>' +
         '<p style="text-align:center;margin-top:20px"><button onclick="window.print()">چاپ / ذخیره PDF</button></p>' +
         '</body></html>');
       w.document.close();
@@ -4206,7 +4488,7 @@
         '<tr><td>دورههای در حال برگزاری</td><td>' + stats.activeCourses + '</td></tr>' +
         '<tr><td>دورههای برگزارنشده</td><td>' + stats.notHeld + '</td></tr>' +
         '</table>' + imgs +
-        '<div>' + buildDiagramReportHtml(stats) + '</div>' +
+        '<div>' + ((document.getElementById('diagramReportText')||{}).innerHTML || buildDiagramReportHtml(stats)) + '</div>' +
         '</body></html>';
       var blob = new Blob(['\ufeff', html], { type: 'application/msword' });
       var a = document.createElement('a');
@@ -4215,6 +4497,120 @@
       a.click();
       URL.revokeObjectURL(a.href);
       toast('فایل Word (DOC) راستچین دانلود شد — در Word بهصورت DOCX هم قابل ذخیره است');
+    }
+
+
+    // ==================== تابلوی پیام + راهنمای هوشمند سبک ====================
+    var CENTER_CHAT_KEY = 'morabian_center_chat_v1';
+
+    function getCenterChatMessages() {
+      try {
+        var arr = JSON.parse(localStorage.getItem(CENTER_CHAT_KEY) || '[]');
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) { return []; }
+    }
+    function saveCenterChatMessages(arr) {
+      localStorage.setItem(CENTER_CHAT_KEY, JSON.stringify(arr.slice(-300)));
+    }
+
+    function roleLabelFa(type) {
+      if (type === 'boss') return 'رئیس مرکز';
+      if (type === 'deputy') return 'معاون';
+      if (type === 'exam') return 'مسئول آزمون';
+      if (type === 'edu') return 'مسئول آموزش';
+      if (type === 'instructor') return 'مربی';
+      if (type === 'admin') return 'Administrator';
+      return type || 'کاربر';
+    }
+
+    function renderCenterChat() {
+      var box = document.getElementById('chatMessages');
+      if (!box) return;
+      var list = getCenterChatMessages().slice().reverse();
+      if (!list.length) {
+        box.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;text-align:center;padding:16px">هنوز پیامی نیست. اولین پیام را با رمز نقش خود ارسال کنید.</p>';
+        return;
+      }
+      box.innerHTML = list.map(function(m) {
+        return '<div class="chat-msg"><div class="meta">' +
+          escapeHtml(roleLabelFa(m.role)) + ' — ' + escapeHtml(m.by || '') +
+          ' — <span dir="ltr">' + escapeHtml((m.at || '').replace('T', ' ').slice(0, 19)) + '</span></div>' +
+          '<div class="body">' + escapeHtml(m.text || '') + '</div></div>';
+      }).join('');
+    }
+
+    function sendCenterChat() {
+      var ta = document.getElementById('chatInput');
+      var text = ta ? String(ta.value || '').trim() : '';
+      if (!text) {
+        toast('متن پیام خالی است');
+        return;
+      }
+      requestPassword(function(auth) {
+        var allowed = ['boss', 'deputy', 'exam', 'edu', 'instructor'];
+        if (!(auth.isAdmin || allowed.indexOf(auth.type) >= 0)) {
+          showAccessDenied('نقش شما مجاز به ارسال پیام نیست.');
+          return;
+        }
+        var list = getCenterChatMessages();
+        list.push({
+          id: 'msg_' + Date.now() + '_' + Math.random().toString(16).slice(2, 8),
+          at: new Date().toISOString(),
+          role: auth.isAdmin ? 'admin' : auth.type,
+          by: auth.name || roleLabelFa(auth.type),
+          text: text
+        });
+        saveCenterChatMessages(list);
+        if (ta) ta.value = '';
+        renderCenterChat();
+        toast('پیام ثبت شد');
+      }, 'برای ارسال پیام، رمز نقش خود را وارد کنید');
+    }
+
+    /**
+     * راهنمای هوشمند سبک: جستجو در پایگاه دانش داخلی (بدون API پولی)
+     */
+    var SMART_HELP_KB = [
+      { q: 'پشتیبان backup بازیابی', a: 'از منوی ابزار → مرکز عملیات پشتیبان: دانلود JSON، آرشیو داخلی، نسخههای خودکار و بازیابی با رمز رئیس/معاون/Admin. قبل از بازیابی نسخه محافظتی گرفته میشود.' },
+      { q: 'رمز پسورد ورود', a: 'رمز پیشفرض مربی از ارقام موبایل ساخته میشود و قابل تغییر است. رئیس با مشخصات پیشفرض نصب اول و Administrator با رمز اصلی تعریفشده در برنامه دسترسی کامل دارد.' },
+      { q: 'اکسل خروجی', a: 'مربی فقط خودش؛ رئیس همه؛ معاون و کارشناسان در صورت روشن بودن تیک excel در پنجره رئیس. دکمه خروجی داخل کادر کاری مربی و همچنین صفحه ابزار است. رئیس میتواند CSV را دوباره وارد بانک کند.' },
+      { q: 'آزمون معرفی ژوری گواهی', a: 'زنجیره ششمرحلهای پس از پایان دوره: معرفی به آزمون → تاریخ آزمون → آزمون عملی → ژوری → ثبت سیستم → گواهی. فقط رئیس یا مسئول آزمون تیک میزنند؛ هر مرحله بعد از عبور تاریخ مرحله قبل باز میشود.' },
+      { q: 'ثبت دوره مربی', a: 'ثبت دوره جدید از دکمه آبی داشبورد توسط رئیس یا کارشناس آموزش. نوع مردانه/زنانه و محل مرکز۸/حواشی را مشخص کنید.' },
+      { q: 'دیاگرام آمار نمودار', a: 'منوی دیاگرام کل: شاخصهای آماری، نمودار میلهای، گزارش قابل ویرایش و خروجی PDF/Word.' },
+      { q: 'پیام چت تابلو', a: 'منوی پیامیار: تابلوی پیام نقشها. پیام در همین دستگاه است و با پشتیبان JSON منتقل میشود.' },
+      { q: 'نوتیفیکیشن اعلان', a: 'در ابزار میتوانید مجوز نوتیفیکیشن مرورگر را فعال کنید تا هشدار پایان دوره دریافت شود (وابسته به پشتیبانی مرورگر).' },
+      { q: 'ویرایش حذف دوره تمام', a: 'دوره تمامشده را معمولاً فقط رئیس (و برای مراحل آزمون، مسئول آزمون) میتواند تغییر دهد.' }
+    ];
+
+    function runSmartHelp() {
+      var inp = document.getElementById('smartHelpInput');
+      var out = document.getElementById('smartHelpOut');
+      if (!out) return;
+      var q = (inp && inp.value ? inp.value : '').trim();
+      if (!q) {
+        out.innerHTML = '<span style="color:var(--muted)">سوال خود را بنویسید؛ مثلاً «چطور پشتیبان بگیرم؟»</span>';
+        return;
+      }
+      var tokens = q.split(/\\s+/).filter(Boolean);
+      var scored = SMART_HELP_KB.map(function(item) {
+        var hay = (item.q + ' ' + item.a).toLowerCase();
+        var score = 0;
+        tokens.forEach(function(tok) {
+          tok = tok.toLowerCase();
+          if (tok.length < 2) return;
+          if (hay.indexOf(tok) >= 0) score += 2;
+        });
+        return { item: item, score: score };
+      }).filter(function(x) { return x.score > 0; })
+        .sort(function(a, b) { return b.score - a.score; });
+
+      if (!scored.length) {
+        out.innerHTML = '<p>پاسخ مستقیمی در دانش داخلی پیدا نشد. از «راهنمای جامع» در ابزار استفاده کنید یا سوال را با واژههای سادهتر بپرسید (پشتیبان، اکسل، آزمون، رمز، دیاگرام).</p>';
+        return;
+      }
+      out.innerHTML = scored.slice(0, 3).map(function(s, i) {
+        return '<p style="margin-bottom:10px"><strong>پیشنهاد ' + (i + 1) + ':</strong> ' + escapeHtml(s.item.a) + '</p>';
+      }).join('');
     }
 
     function startBossExcelImport(source) {
@@ -4916,7 +5312,7 @@
      * اعمال payload پشتیبان روی حافظه — با نسخه محافظتی از وضعیت فعلی
      */
     function applyBackupPayload(data, sourceLabel) {
-      let records, staff, authSettings, permissions;
+      let records, staff, authSettings, permissions, centerChat;
       if (Array.isArray(data)) {
         records = data;
       } else if (data && Array.isArray(data.records)) {
@@ -4924,6 +5320,7 @@
         staff = data.staff;
         authSettings = data.authSettings;
         permissions = data.permissions;
+        centerChat = data.centerChat;
       } else {
         throw new Error('فرمت نامعتبر');
       }
@@ -4933,6 +5330,7 @@
       if (staff) saveStaff(staff);
       if (authSettings) saveAuthSettings(authSettings);
       if (permissions) savePermissions(permissions);
+      if (centerChat && typeof saveCenterChatMessages === 'function') saveCenterChatMessages(centerChat);
       toast('بازیابی انجام شد' + (sourceLabel ? ' (' + sourceLabel + ')' : ''));
       renderDashboard();
       renderList();
@@ -5208,7 +5606,7 @@
         <p style="color:var(--muted);margin-bottom:6px">• <strong>دکمه سبز:</strong> «＋ ثبت زندانها و کانون / دوره جدید» — مسیر جدا برای زندانها و کانون (در حال تکمیل فرم تخصصی).</p>
         <p style="color:var(--muted);margin-bottom:6px">• هر دو دکمه در حالت عادی برجسته و هنگام لمس/کلیک فرورفته نمایش داده میشوند.</p>
         <p style="color:var(--muted);margin-bottom:6px">• <strong>لیست:</strong> جستجو بر اساس نام یا کد ملی و فیلتر وضعیت (فعال، رو به اتمام، تمام شده).</p>
-        <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت مربی:</strong> فقط از دکمه آبی داشبورد. <strong>زندان/کانون:</strong> دکمه سبز داشبورد. ناوبری: داشبورد، لیست، دیاگرام کل، رزرو ۲، ابزار.</p>
+        <p style="color:var(--muted);margin-bottom:6px">• <strong>ثبت مربی:</strong> فقط از دکمه آبی داشبورد. <strong>زندان/کانون:</strong> دکمه سبز داشبورد. ناوبری: داشبورد، لیست، دیاگرام کل، پیامیار، ابزار.</p>
         <p style="color:var(--muted);margin-bottom:10px">• <strong>ابزار:</strong> خروجی اکسل یکپارچه + بله، گزارش HTML با عکس (با انتخاب دوره و نقش)، نوتیفیکیشن، پشتیبان، درباره و راهنما.</p>
 
         <h4 style="color:var(--primary);margin:14px 0 8px">۳. مسئولان مرکز (کارتهای رنگی)</h4>
@@ -5286,7 +5684,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۴ • دیاگرام کل
+          نسخه ۲.۱۶ • پیامیار و آمار
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
