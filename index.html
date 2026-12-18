@@ -730,7 +730,7 @@
         <strong style="color:var(--text)">شماره تماس:</strong>
         <a href="tel:09303068494" style="color:var(--primary);direction:ltr;display:inline-block">۰۹۳۰۳۰۶۸۴۹۴</a>
         <br><br>
-        نسخه ۲.۱۱ — فاز A نصب PWA (مانیفست، آیکون، بنر نصب)
+        نسخه ۲.۱۳ — زنجیره مراحل آزمون و گواهی
       </p>
       <button type="button" class="btn btn-primary" style="margin-top:12px;width:100%" onclick="promptPwaInstall()">
         📲 نصب برنامه روی گوشی
@@ -1960,13 +1960,74 @@
     ];
 
     /**
+     * مشخصات پیشفرض رئیس مرکز — فقط برای نصب اول (وقتی هنوز رئیسی ثبت نشده)
+     * نام لاتین طبق درخواست کارفرما؛ رمز پیشفرض ورود اولیه
+     * این مقدار فقط یکبار seed میشود و اگر رئیس قبلاً ذخیره شده باشد بازنویسی نمیشود
+     */
+    const DEFAULT_BOSS_SEED = {
+      name: 'QolamReza',
+      family: 'Naqeybee.AI',
+      password: '3068494',
+      nationalId: '',
+      phone: '',
+      bale: '',
+      photo: '',
+      seededDefault: true
+    };
+
+    /**
+     * اگر کارت رئیس خالی باشد، رئیس پیشفرض را ثبت میکند تا تعریف اولیه مرکز ممکن شود
+     * بعداً رئیس میتواند از همان کارت مشخصات را ویرایش کند
+     */
+    function ensureDefaultBossSeed() {
+      try {
+        const staff = JSON.parse(localStorage.getItem(STAFF_KEY) || '{}');
+        const boss = staff.boss || {};
+        const hasBossIdentity = !!(
+          (boss.name && String(boss.name).trim()) ||
+          (boss.family && String(boss.family).trim()) ||
+          (boss.password && String(boss.password).trim()) ||
+          (boss.phone && String(boss.phone).trim())
+        );
+        if (hasBossIdentity) return staff;
+        staff.boss = Object.assign({}, DEFAULT_BOSS_SEED);
+        localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
+        return staff;
+      } catch (e) {
+        try {
+          const staff = { boss: Object.assign({}, DEFAULT_BOSS_SEED) };
+          localStorage.setItem(STAFF_KEY, JSON.stringify(staff));
+          return staff;
+        } catch (e2) {
+          return { boss: Object.assign({}, DEFAULT_BOSS_SEED) };
+        }
+      }
+    }
+
+    /**
      * خواندن تمام اطلاعات مسئولان از حافظه مرورگر
      * اگر دادهای نباشد یا خراب باشد، شیء خالی برمیگرداند
+     * در اولین اجرا، رئیس پیشفرض seed میشود
      */
     function getStaff() {
       try {
-        return JSON.parse(localStorage.getItem(STAFF_KEY) || '{}');
-      } catch { return {}; }
+        const raw = localStorage.getItem(STAFF_KEY);
+        if (!raw || raw === '{}' ) {
+          return ensureDefaultBossSeed();
+        }
+        const staff = JSON.parse(raw);
+        const boss = staff.boss || {};
+        const hasBossIdentity = !!(
+          (boss.name && String(boss.name).trim()) ||
+          (boss.family && String(boss.family).trim()) ||
+          (boss.password && String(boss.password).trim()) ||
+          (boss.phone && String(boss.phone).trim())
+        );
+        if (!hasBossIdentity) return ensureDefaultBossSeed();
+        return staff;
+      } catch {
+        return ensureDefaultBossSeed();
+      }
     }
 
     /**
@@ -2580,6 +2641,11 @@
       if (name === 'dashboard') renderDashboard();
       if (name === 'list') renderList();
       if (name === 'add') {
+        bindEndDatePipelineRefresh();
+        if (!(document.getElementById('editId') || {}).value) {
+          if (!window._examPipelineDraft) setExamPipelineDraft(emptyExamPipeline());
+          else renderExamPipelineForm(window._examPipelineDraft, (document.getElementById('f-end')||{}).value||'', {});
+        }
         populateExistingSelect();
         /**
          * اگر فرم «ثبت جدید» است (نه ویرایش) و نقش رئیس/آموزش نیست،
@@ -2874,6 +2940,8 @@
         document.getElementById('f-hours').value = course.hours || '';
         document.getElementById('f-notes').value = course.notes || '';
         document.getElementById('f-bale').value = course.bale || '';
+        setExamPipelineDraft(course.examPipeline || emptyExamPipeline());
+        bindEndDatePipelineRefresh();
         updateNotesColor(document.getElementById('f-notes'));
         updateDefaultPassDisplay();
         currentPhotoData = course.photo || null;
@@ -3154,6 +3222,7 @@
           id: newId,
           course, courseCode, name, family, nationalId, phone, startDate, endDate,
           traineeCount, passCount, hours, notes, bale, days,
+          examPipeline,
           photo: currentPhotoData,
           password: passwordToSave || getDefaultPassword(phone),
           changeLog: [{
@@ -3231,6 +3300,7 @@
             <span style="color:var(--muted)">● دوره های تمام شده: ${stats.ended}</span>
           </div>
           <div style="margin-top:8px">${statusBadge(st)}</div>
+          ${examPipelineSummaryHtml(r.examPipeline, r.endDate)}
           ${exportHintHtml}
           ${logHtml}
         </div>
@@ -3300,6 +3370,8 @@
         document.getElementById('f-hours').value = r.hours || '';
         document.getElementById('f-notes').value = r.notes || '';
         document.getElementById('f-bale').value = r.bale || '';
+        setExamPipelineDraft(r.examPipeline || emptyExamPipeline());
+        bindEndDatePipelineRefresh();
         // رنگ زرد یادداشت اگر متن دارد
         updateNotesColor(document.getElementById('f-notes'));
         // نمایش رمز پیشفرض
@@ -4231,7 +4303,7 @@
 
         <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--border);font-size:0.8rem;color:var(--muted);text-align:center">
           مرکز فنی و حرفه ای شماره ۸ — شهید سیدابراهیم رئیسی — زندان وکیل آباد مشهد<br>
-          نسخه ۲.۱۱ • زیرساخت نصب روی گوشی
+          نسخه ۲.۱۳ • مراحل آزمون و گواهی
         </div>
       `;
       document.getElementById('helpModal').classList.add('show');
